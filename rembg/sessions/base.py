@@ -89,21 +89,14 @@ class BaseSession:
     ) -> Dict[str, np.ndarray]:
         im = img.convert("RGB").resize(size, Image.Resampling.LANCZOS)
 
-        im_ary = np.array(im)
-        im_ary = im_ary / max(np.max(im_ary), 1e-6)
-
-        tmpImg = np.zeros((im_ary.shape[0], im_ary.shape[1], 3))
-        tmpImg[:, :, 0] = (im_ary[:, :, 0] - mean[0]) / std[0]
-        tmpImg[:, :, 1] = (im_ary[:, :, 1] - mean[1]) / std[1]
-        tmpImg[:, :, 2] = (im_ary[:, :, 2] - mean[2]) / std[2]
-
-        tmpImg = tmpImg.transpose((2, 0, 1))
-
-        return {
-            self.inner_session.get_inputs()[0]
-            .name: np.expand_dims(tmpImg, 0)
-            .astype(np.float32)
-        }
+        pixels = np.asarray(im)
+        # Each RGB channel has only 256 possible values after resizing.
+        levels = np.arange(256, dtype=np.float64) / max(pixels.max(), 1e-6)
+        tensor = np.empty((1, 3, im.height, im.width), dtype=np.float32)
+        for c in range(3):
+            lookup = ((levels - mean[c]) / std[c]).astype(np.float32)
+            tensor[0, c] = lookup[pixels[:, :, c]]
+        return {self.inner_session.get_inputs()[0].name: tensor}
 
     def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
         raise NotImplementedError
