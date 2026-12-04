@@ -302,21 +302,25 @@ def remove(
     Returns:
         Union[bytes, PILImage, np.ndarray]: The cutout image with the background removed.
     """
-    if isinstance(data, bytes) or force_return_bytes:
-        return_type = ReturnType.BYTES
-        img = cast(PILImage, Image.open(io.BytesIO(cast(bytes, data))))
-    elif isinstance(data, PILImage):
+    # With force_return_bytes, a 1D array may be an encoded buffer from imencode.
+    if isinstance(data, PILImage):
         return_type = ReturnType.PILLOW
         img = cast(PILImage, data)
-    elif isinstance(data, np.ndarray):
+    elif isinstance(data, np.ndarray) and not (force_return_bytes and data.ndim == 1):
         return_type = ReturnType.NDARRAY
         img = cast(PILImage, Image.fromarray(data))
+    elif isinstance(data, bytes) or force_return_bytes:
+        return_type = ReturnType.BYTES
+        img = cast(PILImage, Image.open(io.BytesIO(cast(bytes, data))))
     else:
         raise ValueError(
             "Input type {} is not supported. Try using force_return_bytes=True to force python bytes output".format(
                 type(data)
             )
         )
+
+    if force_return_bytes:
+        return_type = ReturnType.BYTES
 
     putalpha = kwargs.pop("putalpha", False)
 
