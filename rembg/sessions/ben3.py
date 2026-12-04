@@ -62,8 +62,7 @@ class Ben3Session(BaseSession):
             return existing
 
         pooch.retrieve(
-            "https://huggingface.co/Crealika/BEN3-ONNX/resolve/"
-            "39eec8b229faabf547c4952993288dcf81dc3309/ben3.onnx",
+            "https://github.com/danielgatis/rembg/releases/download/v0.0.0/ben3.onnx",
             (
                 None
                 if cls.checksum_disabled(*args, **kwargs)
