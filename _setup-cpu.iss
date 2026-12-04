@@ -22,6 +22,8 @@ SolidCompression=yes
 WizardStyle=modern
 OutputDir=dist
 ChangesEnvironment=yes
+; Install under Program Files (not x86) on x64 and ARM64 Windows
+ArchitecturesInstallIn64BitMode=x64compatible
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"

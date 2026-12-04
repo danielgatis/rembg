@@ -4,38 +4,61 @@ on:
     push:
         tags:
             - "v*.*.*"
+    workflow_dispatch:
 
 permissions:
     contents: write
 
 jobs:
   windows_installer:
-    name: Build the Inno Setup Installer
-    runs-on: windows-latest
+    name: Build the Inno Setup Installer (${{ matrix.arch }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # Keep the x64 installer even if the ARM64 build fails.
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            arch: x64
+            asset_suffix: ""
+            build_args: ""
+          # onnxruntime-gpu has no win-arm64 wheel, so build CPU only.
+          - os: windows-11-arm
+            arch: arm64
+            asset_suffix: "-arm64"
+            build_args: "-CpuOnly"
     steps:
       - uses: actions/setup-python@v7
       - uses: actions/checkout@v7
       - shell: pwsh
-        run: ./_build-exe.ps1
+        run: ./_build-exe.ps1 ${{ matrix.build_args }}
       - name: Compile CPU Installer
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
         with:
           path: _setup-cpu.iss
           options: /O+
       - name: Compile GPU Installer
+        if: matrix.arch == 'x64'
         uses: Minionguyjpro/Inno-Setup-Action@v1.2.2
         with:
           path: _setup-gpu.iss
           options: /O+
+      - name: Upload installers as workflow artifacts
+        uses: actions/upload-artifact@v7
+        with:
+          name: rembg-cli-installers-${{ matrix.arch }}
+          path: dist/rembg-cli-*-installer.exe
       - name: Upload CPU installer to release
+        if: startsWith(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
         with:
             repo_token: ${{ secrets.GITHUB_TOKEN }}
             file: dist/rembg-cli-cpu-installer.exe
-            asset_name: rembg-cli-cpu-installer.exe
+            asset_name: rembg-cli-cpu-installer${{ matrix.asset_suffix }}.exe
             tag: ${{ github.ref }}
             overwrite: true
       - name: Upload GPU installer to release
+        if: matrix.arch == 'x64' && startsWith(github.ref, 'refs/tags/')
         uses: svenstaro/upload-release-action@v2
         with:
             repo_token: ${{ secrets.GITHUB_TOKEN }}
