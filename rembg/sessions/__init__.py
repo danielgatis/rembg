@@ -86,6 +86,10 @@ from .bria_rmbg import BriaRmBgSession
 
 sessions[BriaRmBgSession.name()] = BriaRmBgSession
 
+from .ben3 import Ben3Session
+
+sessions[Ben3Session.name()] = Ben3Session
+
 from .ben_custom import BenCustomSession
 
 sessions[BenCustomSession.name()] = BenCustomSession

@@ -37,6 +37,7 @@ def test_remove():
         "birefnet-cod",
         "birefnet-massive",
         "birefnet-dynamic",
+        "ben3",
     ]:
         for picture in ["anime-girl-1"]:
             image_path = Path(here / "fixtures" / f"{picture}.jpg")
