@@ -1,4 +1,7 @@
+import io
+
 import numpy as np
+import pytest
 from PIL import Image
 
 from rembg.bg import putalpha_cutout, remove
@@ -37,3 +40,50 @@ def test_putalpha_cutout_does_not_modify_input():
 
     assert img.mode == "RGB"
     assert np.asarray(cutout)[:, :, 3].tolist() == np.asarray(mask).tolist()
+
+
+class HalfMaskSession:
+    """Keeps the left half of the image."""
+
+    def predict(self, img, *args, **kwargs):
+        width, height = img.size
+        mask = np.zeros((height, width), dtype=np.uint8)
+        mask[:, : width // 2] = 255
+        return [Image.fromarray(mask)]
+
+
+@pytest.mark.parametrize("mode", ["L", "P", "1"])
+@pytest.mark.parametrize("bgcolor", [None, (0, 0, 0, 0)])
+def test_putalpha_handles_non_rgb_input(mode, bgcolor):
+    img = Image.new("RGB", (8, 4), (200, 100, 50)).convert(mode)
+    data = io.BytesIO()
+    img.save(data, "PNG")
+
+    out = remove(
+        data.getvalue(), session=HalfMaskSession(), putalpha=True, bgcolor=bgcolor
+    )
+    cutout = Image.open(io.BytesIO(out))
+
+    assert cutout.mode == "RGBA"
+    assert np.asarray(cutout)[:, :, 3].tolist() == [[255] * 4 + [0] * 4] * 4
+
+
+def test_putalpha_handles_16_bit_grayscale_input():
+    img = Image.fromarray(np.full((4, 8), 40000, dtype=np.uint16))
+    data = io.BytesIO()
+    img.save(data, "PNG")
+
+    out = remove(data.getvalue(), session=HalfMaskSession(), putalpha=True)
+    cutout = Image.open(io.BytesIO(out))
+
+    assert cutout.mode == "RGBA"
+    assert np.asarray(cutout)[:, :, 3].tolist() == [[255] * 4 + [0] * 4] * 4
+
+
+def test_putalpha_handles_premultiplied_grayscale_image():
+    img = Image.new("LA", (8, 4), (50, 255)).convert("La")
+
+    cutout = remove(img, session=HalfMaskSession(), putalpha=True)
+
+    assert cutout.mode == "RGBA"
+    assert np.asarray(cutout)[:, :, 3].tolist() == [[255] * 4 + [0] * 4] * 4
