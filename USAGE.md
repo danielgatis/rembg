@@ -76,18 +76,36 @@ You can use the `bgcolor` argument to replace the background color.
 output = remove(input, bgcolor=(255, 255, 255, 255))
 ```
 
-### Using input points
+### Prompting SAM
 
-You can use the `input_points` and `input_labels` arguments to specify the points that should be used for the masks. This only works with the `sam` model.
+Pass `sam_prompt` to `remove()` for a single prediction. To try several prompts
+on the same image, call `prepare_image()` once and reuse the returned object.
+The prepared object's `predict()` returns a list containing one grayscale mask
+the size of the prepared image. Omitting `sam_prompt` uses a foreground point at
+the center.
+
+Points use `[x, y]` pixel coordinates and label `1` for foreground or `0` for
+background. `remove()` applies EXIF orientation automatically. Apply
+`ImageOps.exif_transpose()` before `prepare_image()` to use the same coordinates.
 
 ```python
-import numpy as np
-# Define the points and labels
-# The points are defined as [y, x]
-input_points = np.array([[400, 350], [700, 400], [200, 400]])
-input_labels = np.array([1, 1, 2])
+from PIL import Image, ImageOps
+from rembg import new_session, remove
+from rembg.sessions.sam import SamSession
 
-image = remove(image,session=session, input_points=input_points, input_labels=input_labels)
+session = new_session("sam")
+assert isinstance(session, SamSession)
+first_prompt = [{"type": "point", "data": [724, 740], "label": 1}]
+second_prompt = first_prompt + [{"type": "point", "data": [450, 700], "label": 0}]
+
+with Image.open("examples/plants-1.jpg") as photo:
+    one_shot_mask = remove(
+        photo, session=session, only_mask=True, sam_prompt=first_prompt
+    )
+    prepared = session.prepare_image(ImageOps.exif_transpose(photo))
+
+first_mask = prepared.predict(sam_prompt=first_prompt)[0]
+second_mask = prepared.predict(sam_prompt=second_prompt)[0]
 ```
 
 ## Save the image
