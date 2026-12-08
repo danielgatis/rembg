@@ -155,8 +155,13 @@ def putalpha_cutout(img: PILImage, mask: PILImage) -> PILImage:
         PILImage: A copy of the image with the alpha cutout applied.
     """
     # Work on a copy: remove() calls this once per mask on the same image, and
-    # putalpha() modifies the image in place.
-    cutout = img.copy()
+    # putalpha() modifies the image in place. Convert to RGBA like the other
+    # cutouts: on an "L" or "P" image putalpha() gives "LA" or "PA", which
+    # alpha_composite() rejects (and PNG cannot store "PA"). Pillow has no
+    # direct "La" to "RGBA" conversion, so "La" goes through "LA".
+    if img.mode == "La":
+        img = img.convert("LA")
+    cutout = img.convert("RGBA")
     cutout.putalpha(mask)
     return cutout
 
