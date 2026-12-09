@@ -1,0 +1,34 @@
+name: Test
+
+on:
+  push:
+    branches:
+      - "**"
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+    test_python:
+        runs-on: ubuntu-latest
+        env:
+            REMBG_HOME: ${{ github.workspace }}/.rembg
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v7
+              with:
+                  python-version-file: .python-version
+            - name: Install Poetry
+              uses: snok/install-poetry@v1
+              with:
+                  virtualenvs-create: true
+                  virtualenvs-in-project: true
+            - name: Install dependencies
+              run: poetry install --with dev --extras "cpu cli fp16"
+            - name: Cache models
+              uses: actions/cache@v5
+              with:
+                  path: ${{ env.REMBG_HOME }}
+                  key: rembg-models-${{ hashFiles('tests/test_remove.py') }}
+            - run: poetry run pytest -rs
