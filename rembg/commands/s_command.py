@@ -231,17 +231,32 @@ class _LimitUploadSize:
             await too_large(scope, receive, send)
 
 
+class _PendingBuild:
+    """A session being built, shared by every request that asks for its key."""
+
+    def __init__(self) -> None:
+        self.done = threading.Event()
+        self.session: Optional[BaseSession] = None
+        self.error: Optional[BaseException] = None
+
+
 class _SessionCache:
     """A bounded LRU of sessions.
 
     Every distinct set of session extras builds a new model in memory, so an
-    unbounded cache lets any caller exhaust RAM by varying them.
+    unbounded cache lets any caller exhaust RAM by varying them. Bounding the
+    cache is not enough on its own: builds run outside the lock, and eviction
+    only happens once a build finishes. So concurrent requests for the same key
+    share a single build, and at most `max_size` builds run at once. Memory held
+    by sessions is then bounded by `max_size` cached plus `max_size` in flight.
     """
 
     def __init__(self, max_size: int):
         self.max_size = max(1, max_size)
         self._sessions: "OrderedDict[tuple, BaseSession]" = OrderedDict()
+        self._pending: Dict[tuple, _PendingBuild] = {}
         self._lock = threading.Lock()
+        self._builds = threading.BoundedSemaphore(self.max_size)
 
     def get(self, model: str, session_kwargs: Dict[str, Any]) -> BaseSession:
         key = (model, json.dumps(session_kwargs, sort_keys=True, default=str))
@@ -252,15 +267,38 @@ class _SessionCache:
                 self._sessions.move_to_end(key)
                 return session
 
+            pending = self._pending.get(key)
+            owner = pending is None
+            if pending is None:
+                pending = self._pending[key] = _PendingBuild()
+
+        if not owner:
+            pending.done.wait()
+            if pending.error is not None:
+                raise pending.error
+            assert pending.session is not None
+            return pending.session
+
         # Built outside the lock: loading a model can take seconds and must not
         # stall requests for sessions that are already cached.
-        session = new_session(model, **session_kwargs)
-
-        with self._lock:
-            self._sessions[key] = session
-            self._sessions.move_to_end(key)
-            while len(self._sessions) > self.max_size:
-                self._sessions.popitem(last=False)
+        try:
+            with self._builds:
+                session = new_session(model, **session_kwargs)
+        except BaseException as e:
+            pending.error = e
+            raise
+        else:
+            pending.session = session
+            with self._lock:
+                self._sessions[key] = session
+                self._sessions.move_to_end(key)
+                while len(self._sessions) > self.max_size:
+                    self._sessions.popitem(last=False)
+        finally:
+            # A failed build is not cached, so the next request retries it.
+            with self._lock:
+                self._pending.pop(key, None)
+            pending.done.set()
 
         return session
 
