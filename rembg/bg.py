@@ -333,8 +333,10 @@ def remove(
     img = fix_image_orientation(img)
 
     # Pillow converts 16 bit grayscale to 8 bit by clipping, not scaling, so
-    # anything above 255 of 65535 would turn white. Keep the high byte instead.
-    if img.mode.startswith("I;16"):
+    # anything above 255 of 65535 would turn white. Give the session and the
+    # cutouts the high byte instead, and keep the original for the no-mask case.
+    original = img
+    if img.mode in ("I;16", "I;16L", "I;16B", "I;16N"):
         img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
 
     if session is None:
@@ -394,7 +396,7 @@ def remove(
 
         cutouts.append(cutout)
 
-    cutout = img
+    cutout = original
     if len(cutouts) > 0:
         cutout = get_concat_v_multi(cutouts)
 
