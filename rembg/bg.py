@@ -332,6 +332,11 @@ def remove(
     # Fix image orientation
     img = fix_image_orientation(img)
 
+    # Pillow converts 16 bit grayscale to 8 bit by clipping, not scaling, so
+    # anything above 255 of 65535 would turn white. Keep the high byte instead.
+    if img.mode.startswith("I;16"):
+        img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
+
     if session is None:
         session = new_session("bria-rmbg", *args, **kwargs)
 
