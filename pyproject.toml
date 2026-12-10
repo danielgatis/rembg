@@ -18,14 +18,14 @@ classifiers = [
     "Topic :: Software Development :: Libraries :: Python Modules",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
+    "Programming Language :: Python :: 3.14",
 ]
 packages = [{include = "rembg"}]
 
 [tool.poetry.dependencies]
-python = "^3.11"
+python = "^3.12"
 jsonschema = "^4.25.1"
 numpy = "^2.3.0"
 # 13.0.0 fixes many decoder CVEs; gradio allows pillow 13 from 6.32.0.

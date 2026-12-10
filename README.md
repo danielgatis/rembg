@@ -47,7 +47,7 @@
 ## Requirements
 
 ```text
-python: >=3.11, <3.14
+python: >=3.12, <3.15
 ```
 
 ## Installation
