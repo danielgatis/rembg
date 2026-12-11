@@ -1,8 +1,8 @@
-import asyncio
 import io
 import json
 import os
 import sys
+from typing import cast
 
 import click
 import PIL
@@ -130,6 +130,9 @@ def b_command(
         except Exception:
             raise click.BadParameter("extras must be a valid JSON string")
 
+    if image_width < 1 or image_height < 1:
+        raise click.BadParameter("image_width and image_height must be at least 1")
+
     session = new_session(model, **kwargs)
     bytes_per_img = image_width * image_height * 3
 
@@ -146,39 +149,24 @@ def b_command(
         img.save(buff, format="PNG")
         return buff.getvalue()
 
-    async def connect_stdin_stdout():
-        loop = asyncio.get_event_loop()
-        reader = asyncio.StreamReader()
-        protocol = asyncio.StreamReaderProtocol(reader)
+    # Plain blocking reads: asyncio's connect_read_pipe() fails on the stdin
+    # handle on Windows with "OSError: [WinError 6]".
+    stdin = sys.stdin.buffer
+    stdout = sys.stdout.buffer
 
-        await loop.connect_read_pipe(lambda: protocol, sys.stdin)
-        w_transport, w_protocol = await loop.connect_write_pipe(
-            asyncio.streams.FlowControlMixin, sys.stdout
-        )
+    idx = 0
+    while True:
+        img_bytes = stdin.read(bytes_per_img)
+        if len(img_bytes) < bytes_per_img:
+            break
 
-        writer = asyncio.StreamWriter(w_transport, w_protocol, reader, loop)
-        return reader, writer
+        img = PIL.Image.frombytes("RGB", (image_width, image_height), img_bytes)
+        output = cast(PIL.Image.Image, remove(img, session=session, **kwargs))
 
-    async def main():
-        reader, writer = await connect_stdin_stdout()
+        if output_specifier:
+            output.save((output_specifier % idx), format="PNG")
+        else:
+            stdout.write(img_to_byte_array(output))
+            stdout.flush()
 
-        idx = 0
-        while True:
-            try:
-                img_bytes = await reader.readexactly(bytes_per_img)
-                if not img_bytes:
-                    break
-
-                img = PIL.Image.frombytes("RGB", (image_width, image_height), img_bytes)
-                output = remove(img, session=session, **kwargs)
-
-                if output_specifier:
-                    output.save((output_specifier % idx), format="PNG")
-                else:
-                    writer.write(img_to_byte_array(output))
-
-                idx += 1
-            except asyncio.IncompleteReadError:
-                break
-
-    asyncio.run(main())
+        idx += 1
