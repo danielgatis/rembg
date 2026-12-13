@@ -9,6 +9,7 @@ from watchdog.events import (
     FileClosedNoWriteEvent,
     FileCreatedEvent,
     FileModifiedEvent,
+    FileMovedEvent,
     FileOpenedEvent,
 )
 
@@ -53,6 +54,8 @@ def watch_events(monkeypatch):
             stop = self.path / "stop.txt"
             stop.write_text("stop")
             for event in [*events, FileCreatedEvent(str(stop))]:
+                if isinstance(event, FileMovedEvent):
+                    pathlib.Path(event.src_path).rename(event.dest_path)
                 self.handler.dispatch(event)
 
         def stop(self):
@@ -156,3 +159,19 @@ def test_watch_ignores_events_from_reading_a_kept_input(
     assert photo.exists()
     # Once for the initial pass and once for the modification.
     assert result.output.count("input kept") == 2
+
+
+def test_watch_processes_renamed_image(tmp_path, processed, watch_events):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    staged = src / "staged.jpg"
+    photo = src / "photo.jpg"
+    data = jpeg("blue")
+    staged.write_bytes(data)
+    watch_events.append(FileMovedEvent(str(staged), str(photo)))
+
+    result = run("-w", src, dst)
+
+    assert result.exit_code == 0
+    assert (dst / "photo.png").is_file()
+    assert processed == [data, data]  # Initial scan, then the rename.
