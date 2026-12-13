@@ -297,7 +297,13 @@ def p_command(
 
         class EventHandler(FileSystemEventHandler):
             def on_any_event(self, event: FileSystemEvent) -> None:
-                src_path = cast(str, event.src_path)
+                # After a rename the old path may no longer exist.
+                event_path = (
+                    event.dest_path if event.event_type == "moved" else event.src_path
+                )
+                if not event_path:
+                    return
+                path = pathlib.Path(cast(str, event_path))
                 # On Linux, process() opening the file is reported as "opened"
                 # and "closed_no_write" events. Reacting to those would check
                 # the same file again and again.
@@ -307,15 +313,15 @@ def p_command(
                         or event.event_type
                         in ["deleted", "closed", "closed_no_write", "opened"]
                     )
-                    and pathlib.Path(src_path).exists()
+                    and path.exists()
                 ):
-                    if src_path.endswith("stop.txt"):
+                    if path.name == "stop.txt":
                         nonlocal should_watch
                         should_watch = False
-                        pathlib.Path(src_path).unlink()
+                        path.unlink()
                         return
 
-                    process(pathlib.Path(src_path))
+                    process(path)
 
         event_handler = EventHandler()
         observer.schedule(event_handler, str(input), recursive=False)
