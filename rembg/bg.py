@@ -61,7 +61,11 @@ def alpha_matting_cutout(
     The function returns a PIL image representing the cutout of the foreground object
     from the original image.
     """
-    if img.mode == "RGBA" or img.mode == "CMYK":
+    # PyMatting expects three color channels. Pillow needs an intermediate
+    # unpremultiplied mode to convert "La" to RGB.
+    if img.mode == "La":
+        img = img.convert("LA")
+    if img.mode != "RGB":
         img = img.convert("RGB")
 
     img_array = np.asarray(img)
