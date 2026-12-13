@@ -50,6 +50,23 @@ def test_b_command_reads_frames_from_stdin(monkeypatch, tmp_path):
     assert not (tmp_path / "frame-3.png").exists()
 
 
+def test_b_command_expands_output_path(monkeypatch, tmp_path):
+    home = tmp_path / "100% home"
+    home.mkdir()
+    monkeypatch.setenv("HOME", str(home))
+    monkeypatch.setenv("USERPROFILE", str(home))
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setattr(b_module, "new_session", lambda *a, **k: HalfMaskSession())
+
+    result = CliRunner().invoke(
+        b_module.b_command, ["2", "2", "-o", "~/video/frame-%03d.png"], input=bytes(12)
+    )
+
+    assert result.exit_code == 0, result.exception
+    with Image.open(home / "video" / "frame-000.png") as frame:
+        assert frame.format == "PNG"
+
+
 def test_b_command_writes_frames_to_stdout(monkeypatch):
     monkeypatch.setattr(b_module, "new_session", lambda *a, **k: HalfMaskSession())
 
