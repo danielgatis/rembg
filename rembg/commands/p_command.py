@@ -2,7 +2,7 @@ import json
 import pathlib
 import sys
 import time
-from typing import List, cast
+from typing import List, Union, cast
 
 import click
 import filetype
@@ -295,33 +295,39 @@ def p_command(
         should_watch = True
         observer = Observer()
 
+        # Only creations, writes and renames can produce a new image to
+        # process. Every other event (deleted, opened, closed, ...) is left to
+        # FileSystemEventHandler's no-op defaults. That includes the "opened"
+        # and "closed_no_write" events Linux reports when process() reads a
+        # file, which would otherwise check the same file again and again.
         class EventHandler(FileSystemEventHandler):
-            def on_any_event(self, event: FileSystemEvent) -> None:
-                # After a rename the old path may no longer exist.
-                event_path = (
-                    event.dest_path if event.event_type == "moved" else event.src_path
-                )
-                if not event_path:
-                    return
-                path = pathlib.Path(cast(str, event_path))
-                # On Linux, process() opening the file is reported as "opened"
-                # and "closed_no_write" events. Reacting to those would check
-                # the same file again and again.
-                if (
-                    not (
-                        event.is_directory
-                        or event.event_type
-                        in ["deleted", "closed", "closed_no_write", "opened"]
-                    )
-                    and path.exists()
-                ):
-                    if path.name == "stop.txt":
-                        nonlocal should_watch
-                        should_watch = False
-                        path.unlink()
-                        return
+            def on_created(self, event: FileSystemEvent) -> None:
+                self._handle(event, event.src_path)
 
-                    process(path)
+            def on_modified(self, event: FileSystemEvent) -> None:
+                self._handle(event, event.src_path)
+
+            def on_moved(self, event: FileSystemEvent) -> None:
+                # After a rename the old path no longer exists.
+                self._handle(event, event.dest_path)
+
+            def _handle(
+                self, event: FileSystemEvent, event_path: Union[str, bytes]
+            ) -> None:
+                if event.is_directory or not event_path:
+                    return
+
+                path = pathlib.Path(cast(str, event_path))
+                if not path.exists():
+                    return
+
+                if path.name == "stop.txt":
+                    nonlocal should_watch
+                    should_watch = False
+                    path.unlink()
+                    return
+
+                process(path)
 
         event_handler = EventHandler()
         observer.schedule(event_handler, str(input), recursive=False)
