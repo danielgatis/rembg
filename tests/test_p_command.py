@@ -175,3 +175,17 @@ def test_watch_processes_renamed_image(tmp_path, processed, watch_events):
     assert result.exit_code == 0
     assert (dst / "photo.png").is_file()
     assert processed == [data, data]  # Initial scan, then the rename.
+
+
+def test_watch_only_stops_on_exact_stop_file_name(tmp_path, processed, watch_events):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    nonstop = src / "nonstop.txt"
+    nonstop.write_text("keep me")
+    watch_events.append(FileCreatedEvent(str(nonstop)))
+
+    result = run("-w", src, dst)
+
+    assert result.exit_code == 0
+    assert nonstop.read_text() == "keep me"
+    assert not (src / "stop.txt").exists()
