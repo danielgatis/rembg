@@ -180,10 +180,17 @@ def get_concat_v_multi(imgs: List[PILImage]) -> PILImage:
     Returns:
         PILImage: The concatenated image.
     """
-    pivot = imgs.pop(0)
-    for im in imgs:
-        pivot = get_concat_v(pivot, im)
-    return pivot
+    if len(imgs) == 1:
+        return imgs[0]
+
+    # Allocate the final canvas once instead of copying earlier masks again
+    # each time another cutout is appended.
+    dst = Image.new("RGBA", (imgs[0].width, sum(img.height for img in imgs)))
+    top = 0
+    for img in imgs:
+        dst.paste(img, (0, top))
+        top += img.height
+    return dst
 
 
 def get_concat_v(img1: PILImage, img2: PILImage) -> PILImage:
@@ -197,10 +204,7 @@ def get_concat_v(img1: PILImage, img2: PILImage) -> PILImage:
     Returns:
         PILImage: The concatenated image.
     """
-    dst = Image.new("RGBA", (img1.width, img1.height + img2.height))
-    dst.paste(img1, (0, 0))
-    dst.paste(img2, (0, img1.height))
-    return dst
+    return get_concat_v_multi([img1, img2])
 
 
 def post_process(mask: np.ndarray) -> np.ndarray:
