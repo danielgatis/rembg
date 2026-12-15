@@ -164,7 +164,7 @@ def b_command(
         output = cast(PIL.Image.Image, remove(img, session=session, **kwargs))
 
         if output_specifier:
-            output.save((output_specifier % idx), format="PNG")
+            output.save(os.path.expanduser(output_specifier % idx), format="PNG")
         else:
             stdout.write(img_to_byte_array(output))
             stdout.flush()
