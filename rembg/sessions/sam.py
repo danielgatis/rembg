@@ -4,12 +4,11 @@ from typing import Any, List
 
 import numpy as np
 import onnxruntime as ort
-import pooch
-from jsonschema import validate
 from PIL import Image
 from PIL.Image import Image as PILImage
 from scipy.ndimage import map_coordinates
 
+from .. import download
 from .base import BaseSession
 
 _INPUT_SIZE = (684, 1024)
@@ -116,22 +115,41 @@ def _validated_prompt(prompt: Any, original_size: tuple[int, int]) -> Any:
             {"type": "point", "label": 1, "data": [int(width / 2), int(height / 2)]}
         ]
 
-    schema = {
-        "type": "array",
-        "items": {
-            "type": "object",
-            "properties": {
-                "type": {"type": "string"},
-                "label": {"type": "integer"},
-                "data": {
-                    "type": "array",
-                    "items": {"type": "number"},
-                },
-            },
-        },
-    }
-    validate(instance=prompt, schema=schema)
+    _check_prompt(prompt)
     return prompt
+
+
+def _is_number(value: Any) -> bool:
+    # bool is a subclass of int, but JSON true/false are not numbers.
+    return isinstance(value, (int, float)) and not isinstance(value, bool)
+
+
+def _check_prompt(prompt: Any) -> None:
+    """Check the prompt's shape: a list of marks with a string `type`,
+    an integer `label` and a list of numbers as `data`, each optional."""
+    if not isinstance(prompt, list):
+        raise ValueError("sam_prompt must be a list of marks.")
+
+    for i, mark in enumerate(prompt):
+        if not isinstance(mark, dict):
+            raise ValueError(f"sam_prompt[{i}] must be an object.")
+
+        if "type" in mark and not isinstance(mark["type"], str):
+            raise ValueError(f"sam_prompt[{i}].type must be a string.")
+
+        if "label" in mark:
+            label = mark["label"]
+            # JSON has no int/float split: 1.0 is an integer, as in JSON Schema.
+            is_integer = isinstance(label, int) or (
+                isinstance(label, float) and label.is_integer()
+            )
+            if isinstance(label, bool) or not is_integer:
+                raise ValueError(f"sam_prompt[{i}].label must be an integer.")
+
+        if "data" in mark:
+            data = mark["data"]
+            if not isinstance(data, list) or not all(_is_number(v) for v in data):
+                raise ValueError(f"sam_prompt[{i}].data must be a list of numbers.")
 
 
 def transform_masks(masks, original_size, transform_matrix):
@@ -398,7 +416,7 @@ class SamSession(BaseSession):
 
         target = cls.model_dir(*args, **kwargs)
 
-        pooch.retrieve(
+        download.retrieve(
             f"https://github.com/danielgatis/rembg/releases/download/v0.0.0/{fname_encoder}",
             known_hash(fname_encoder),
             fname=fname_encoder,
@@ -406,7 +424,7 @@ class SamSession(BaseSession):
             progressbar=True,
         )
 
-        pooch.retrieve(
+        download.retrieve(
             f"https://github.com/danielgatis/rembg/releases/download/v0.0.0/{fname_decoder}",
             known_hash(fname_decoder),
             fname=fname_decoder,
@@ -420,7 +438,7 @@ class SamSession(BaseSession):
             content = bytearray()
 
             for i in range(1, 4):
-                pooch.retrieve(
+                download.retrieve(
                     f"https://github.com/danielgatis/rembg/releases/download/v0.0.0/sam_vit_h_4b8939.encoder_data.{i}.bin",
                     known_hash(f"sam_vit_h_4b8939.encoder_data.{i}.bin"),
                     fname=f"sam_vit_h_4b8939.encoder_data.{i}.bin",

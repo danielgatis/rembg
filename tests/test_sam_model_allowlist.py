@@ -15,7 +15,7 @@ from rembg.sessions.sam import SAM_MODELS, SamSession
     ],
 )
 def test_download_models_rejects_injected_names(sam_model, tmp_path, monkeypatch):
-    """A `sam_model` that could steer a path or a URL never reaches pooch.
+    """A `sam_model` that could steer a path or a URL never reaches the downloader.
 
     `sam_model` arrives straight from the public `extras` payload of
     `/api/remove`, so a traversal or fragment in it must be refused before it is
@@ -28,13 +28,13 @@ def test_download_models_rejects_injected_names(sam_model, tmp_path, monkeypatch
 
 
 def test_download_models_rejects_before_any_download(tmp_path, monkeypatch):
-    """Rejection happens before pooch is called at all, not after a fetch."""
+    """Rejection happens before the downloader is called at all, not after a fetch."""
     monkeypatch.setenv("REMBG_HOME", str(tmp_path))
 
     def explode(*args, **kwargs):
-        raise AssertionError("pooch.retrieve must not run for a rejected sam_model")
+        raise AssertionError("download.retrieve must not run for a rejected sam_model")
 
-    monkeypatch.setattr("rembg.sessions.sam.pooch.retrieve", explode)
+    monkeypatch.setattr("rembg.sessions.sam.download.retrieve", explode)
 
     with pytest.raises(ValueError, match="unknown sam_model"):
         SamSession.download_models(sam_model="../../evil")
@@ -52,7 +52,7 @@ def test_allowlist_holds_only_published_checkpoints():
 def test_injected_name_never_reaches_a_url_or_path(tmp_path, monkeypatch):
     """The guard is what stops injection, not the shape of the call below it.
 
-    Records every URL and path pooch would be handed. Before the allowlist this
+    Records every URL and path the downloader would be handed. Before the allowlist this
     captured a traversal in `fname` and a `#fragment` in the URL; now nothing is
     recorded because the call is refused first.
     """
@@ -62,9 +62,9 @@ def test_injected_name_never_reaches_a_url_or_path(tmp_path, monkeypatch):
 
     def record(url, known_hash, **kwargs):
         seen.append((url, kwargs.get("fname"), kwargs.get("path")))
-        raise AssertionError(f"pooch.retrieve reached with {url!r}")
+        raise AssertionError(f"download.retrieve reached with {url!r}")
 
-    monkeypatch.setattr("rembg.sessions.sam.pooch.retrieve", record)
+    monkeypatch.setattr("rembg.sessions.sam.download.retrieve", record)
 
     with pytest.raises(ValueError, match="unknown sam_model"):
         SamSession.download_models(sam_model="sam_vit_b_01ec64#/../../../evil")

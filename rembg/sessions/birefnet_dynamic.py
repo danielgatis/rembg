@@ -1,7 +1,6 @@
 import os
 
-import pooch
-
+from .. import download
 from . import BiRefNetSessionGeneral
 
 
@@ -27,7 +26,7 @@ class BiRefNetSessionDynamic(BiRefNetSessionGeneral):
         if existing is not None:
             return existing
 
-        pooch.retrieve(
+        download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet_dynamic-1024x1024.onnx",
             (
                 None

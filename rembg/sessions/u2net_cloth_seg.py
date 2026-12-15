@@ -2,10 +2,10 @@ import os
 from typing import List
 
 import numpy as np
-import pooch
 from PIL import Image
 from PIL.Image import Image as PILImage
 
+from .. import download
 from .base import BaseSession
 
 palette1 = [
@@ -153,7 +153,7 @@ class Unet2ClothSession(BaseSession):
         if existing is not None:
             return existing
 
-        pooch.retrieve(
+        download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2net_cloth_seg.onnx",
             (
                 None
