@@ -115,10 +115,11 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
     Returns:
         None
     """
-    try:
-        kwargs.update(json.loads(extras))
-    except Exception:
-        pass
+    if extras:
+        try:
+            kwargs.update(json.loads(extras))
+        except Exception:
+            raise click.BadParameter("extras must be a valid JSON string")
 
     if output is None:
         input_name = getattr(input, "name", "")
