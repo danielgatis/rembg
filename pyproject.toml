@@ -28,6 +28,7 @@ packages = [{include = "rembg"}]
 python = "^3.12"
 # CA bundle for model downloads (rembg/download.py).
 certifi = ">=2026.11.20"
+fastjsonschema = "^2.22.3"
 numpy = "^2.5.5"
 # 13.0.0 fixes many decoder CVEs; gradio allows pillow 13 from 6.32.0.
 pillow = ">=13.0.0,<14.0.0"

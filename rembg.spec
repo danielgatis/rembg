@@ -35,6 +35,7 @@ a = Analysis(
         'pymatting.util',
         'tqdm',
         'certifi',
+        'fastjsonschema',
         'onnxruntime',
         # CLI dependencies
         'click',

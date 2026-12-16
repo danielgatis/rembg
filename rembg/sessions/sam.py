@@ -2,6 +2,7 @@ import os
 from copy import deepcopy
 from typing import Any, List
 
+import fastjsonschema
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
@@ -13,6 +14,24 @@ from .base import BaseSession
 
 _INPUT_SIZE = (684, 1024)
 _DEFAULT_PROMPT = object()
+
+# Raises fastjsonschema.JsonSchemaValueException, a ValueError subclass.
+_check_prompt = fastjsonschema.compile(
+    {
+        "type": "array",
+        "items": {
+            "type": "object",
+            "properties": {
+                "type": {"type": "string"},
+                "label": {"type": "integer"},
+                "data": {
+                    "type": "array",
+                    "items": {"type": "number"},
+                },
+            },
+        },
+    }
+)
 
 
 def warp_affine(
@@ -117,39 +136,6 @@ def _validated_prompt(prompt: Any, original_size: tuple[int, int]) -> Any:
 
     _check_prompt(prompt)
     return prompt
-
-
-def _is_number(value: Any) -> bool:
-    # bool is a subclass of int, but JSON true/false are not numbers.
-    return isinstance(value, (int, float)) and not isinstance(value, bool)
-
-
-def _check_prompt(prompt: Any) -> None:
-    """Check the prompt's shape: a list of marks with a string `type`,
-    an integer `label` and a list of numbers as `data`, each optional."""
-    if not isinstance(prompt, list):
-        raise ValueError("sam_prompt must be a list of marks.")
-
-    for i, mark in enumerate(prompt):
-        if not isinstance(mark, dict):
-            raise ValueError(f"sam_prompt[{i}] must be an object.")
-
-        if "type" in mark and not isinstance(mark["type"], str):
-            raise ValueError(f"sam_prompt[{i}].type must be a string.")
-
-        if "label" in mark:
-            label = mark["label"]
-            # JSON has no int/float split: 1.0 is an integer, as in JSON Schema.
-            is_integer = isinstance(label, int) or (
-                isinstance(label, float) and label.is_integer()
-            )
-            if isinstance(label, bool) or not is_integer:
-                raise ValueError(f"sam_prompt[{i}].label must be an integer.")
-
-        if "data" in mark:
-            data = mark["data"]
-            if not isinstance(data, list) or not all(_is_number(v) for v in data):
-                raise ValueError(f"sam_prompt[{i}].data must be a list of numbers.")
 
 
 def transform_masks(masks, original_size, transform_matrix):
