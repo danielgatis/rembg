@@ -34,3 +34,26 @@ def test_cloth_seg_does_not_mix_labels_when_resizing(size):
     assert not np.asarray(lower).any()
     assert np.asarray(upper).any()
     assert np.asarray(full).any()
+
+
+@pytest.mark.parametrize(
+    ("options", "expected"),
+    [
+        ({}, [[0, 255, 0, 0], [0, 0, 255, 0], [0, 0, 0, 255]]),
+        ({"cc": "upper"}, [[0, 255, 0, 0]]),
+        ({"cc": "lower"}, [[0, 0, 255, 0]]),
+        ({"cloth_category": "full"}, [[0, 0, 0, 255]]),
+        ({"cloth_category": "attire"}, [[0, 255, 255, 255]]),
+    ],
+)
+def test_cloth_category_masks(options, expected):
+    class AllLabelsSession(FakeInferenceSession):
+        def run(self, output_names, feeds):
+            return [np.eye(4, dtype=np.float32).reshape(1, 4, 1, 4)]
+
+    session = Unet2ClothSession.__new__(Unet2ClothSession)
+    session.inner_session = AllLabelsSession()
+    masks = session.predict(Image.new("RGB", (4, 1)), **options)
+
+    assert all(mask.mode == "L" for mask in masks)
+    assert [list(mask.tobytes()) for mask in masks] == expected
