@@ -337,14 +337,22 @@ def remove(
 
     putalpha = kwargs.pop("putalpha", False)
 
+    # Read before the orientation fix, which may return a copy without it.
+    source_format = img.format
+
     # Fix image orientation
     img = fix_image_orientation(img)
 
     # Pillow converts 16 bit grayscale to 8 bit by clipping, not scaling, so
     # anything above 255 of 65535 would turn white. Give the session and the
     # cutouts the high byte instead, and keep the original for the no-mask case.
+    # A PGM with a maxval above 255 opens as mode "I" rather than "I;16", but
+    # Pillow scales it to the same 0 to 65535 range. Other "I" images have no
+    # known range, so they are left as they are.
     original = img
-    if img.mode in ("I;16", "I;16L", "I;16B", "I;16N"):
+    if img.mode in ("I;16", "I;16L", "I;16B", "I;16N") or (
+        img.mode == "I" and source_format == "PPM"
+    ):
         img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
 
     if session is None:

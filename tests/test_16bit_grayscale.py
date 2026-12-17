@@ -61,6 +61,74 @@ def test_16bit_png_keeps_its_tones(options):
     assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES
 
 
+def _gray16_pgm(maxval=65535, samples=SAMPLES):
+    header = f"P5 {samples.shape[1]} {samples.shape[0]} {maxval}\n".encode()
+    return header + samples.astype(">u2").tobytes()
+
+
+@pytest.mark.parametrize(
+    "options",
+    [{}, {"decontaminate": True}, {"putalpha": True}],
+    ids=["naive", "decontaminate", "putalpha"],
+)
+def test_16bit_pgm_keeps_its_tones(options):
+    pgm = _gray16_pgm()
+    with Image.open(io.BytesIO(pgm)) as img:
+        # Unlike a 16-bit PNG, Pillow opens this as the 32-bit mode "I".
+        assert img.mode == "I"
+
+    session = RecordingSession()
+    out = remove(pgm, session=session, **options)
+
+    with Image.open(io.BytesIO(out)) as cutout:
+        rgba = np.asarray(cutout.convert("RGBA"))
+
+    atol = 1 if options.get("decontaminate") else 0
+    np.testing.assert_allclose(rgba[0, :, 0], HIGH_BYTES, atol=atol)
+
+    assert session.seen.mode == "L"
+    assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES
+
+
+def test_pgm_with_smaller_maxval_uses_its_full_range():
+    # Pillow scales a maxval of 1023 up to 0..65535 when it opens the file.
+    samples = np.array([[0, 1, 512, 1023]], dtype=np.uint16)
+    session = RecordingSession()
+    remove(_gray16_pgm(1023, samples), session=session)
+
+    assert np.asarray(session.seen)[0].tolist() == [0, 0, 128, 255]
+
+
+def test_opened_pgm_pillow_image():
+    session = RecordingSession()
+    with Image.open(io.BytesIO(_gray16_pgm())) as img:
+        out = remove(img, session=session)
+
+    assert np.asarray(out)[0, :, 0].tolist() == HIGH_BYTES
+    assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES
+
+
+def test_other_32bit_images_are_unchanged():
+    # Mode "I" from anywhere but a PGM has no known range; 8 bit values in it
+    # must keep passing through as they are.
+    img = Image.fromarray(np.array([[0, 1, 128, 255]], dtype=np.int32))
+    assert img.mode == "I"
+
+    session = RecordingSession()
+    out = remove(img, session=session)
+
+    assert session.seen.mode == "I"
+    assert np.asarray(out)[0, :, 0].tolist() == [0, 1, 128, 255]
+
+
+def test_no_mask_returns_original_pgm():
+    with Image.open(io.BytesIO(_gray16_pgm())) as img:
+        out = remove(img, session=NoMaskSession())
+
+    assert out.mode == "I"
+    assert np.asarray(out).tolist() == SAMPLES.tolist()
+
+
 @pytest.mark.parametrize("mode", ["I;16", "I;16B"])
 def test_16bit_pillow_image(mode):
     session = RecordingSession()
