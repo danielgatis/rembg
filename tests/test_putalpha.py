@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from PIL import Image
 
-from rembg.bg import putalpha_cutout, remove
+from rembg.bg import get_concat_v_multi, putalpha_cutout, remove
 
 
 class ThreeMaskSession:
@@ -18,6 +18,17 @@ class ThreeMaskSession:
             mask[:, i * width // 3 : (i + 1) * width // 3] = 255
             masks.append(Image.fromarray(mask))
         return masks
+
+
+def test_concat_uses_each_mask_height_without_consuming_the_list():
+    masks = [Image.new("L", (2, h), h * 50) for h in (2, 1, 3)]
+
+    out = get_concat_v_multi(masks)
+
+    assert len(masks) == 3
+    assert out.mode == "RGBA"
+    assert out.size == (2, 6)
+    assert np.asarray(out)[:, 0, 0].tolist() == [100, 100, 50, 150, 150, 150]
 
 
 def test_putalpha_keeps_every_mask():

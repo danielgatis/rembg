@@ -18,6 +18,7 @@ from rembg.commands.p_command import p_command
 # rembg.commands re-exports the command under the module's own name, so fetch
 # the module itself to patch the names it looks up.
 p_module = importlib.import_module("rembg.commands.p_command")
+i_module = importlib.import_module("rembg.commands.i_command")
 
 
 def jpeg(color):
@@ -241,3 +242,58 @@ def test_only_images_are_processed(tmp_path, processed):
     assert result.exit_code == 0, result.output
     assert sorted(p.name for p in dst.iterdir()) == ["photo.png", "photo2.png"]
     assert len(processed) == 2
+
+
+@pytest.mark.parametrize("extras", ["{not json", "nope", "5", "[1]"])
+def test_invalid_extras_are_rejected(tmp_path, monkeypatch, extras):
+    def fail(*args, **kwargs):
+        raise AssertionError("must be rejected before the model is loaded")
+
+    monkeypatch.setattr(p_module, "new_session", fail)
+    monkeypatch.setattr(p_module, "remove", fail)
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "photo.jpg").write_bytes(jpeg("red"))
+
+    result = run("-d", "-x", extras, src, dst)
+
+    assert result.exit_code == 2
+    assert "extras must be a valid JSON string" in result.output
+    # Nothing was processed, so nothing may be deleted or created.
+    assert (src / "photo.jpg").exists()
+    assert not dst.exists()
+
+
+def test_valid_extras_reach_the_session(tmp_path, monkeypatch):
+    seen = {}
+
+    def record_session_kwargs(model, **kwargs):
+        seen.update(kwargs)
+        return None
+
+    monkeypatch.setattr(p_module, "new_session", record_session_kwargs)
+    monkeypatch.setattr(p_module, "remove", lambda *args, **kwargs: b"cutout")
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+
+    result = run("-x", '{"model_path": "/tmp/model.onnx"}', src, dst)
+
+    assert result.exit_code == 0, result.output
+    assert seen["model_path"] == "/tmp/model.onnx"
+
+
+@pytest.mark.parametrize("extras", ["{not json", "nope", "5", "[1]"])
+def test_i_command_rejects_invalid_extras(monkeypatch, tmp_path, extras):
+    def fail(*args, **kwargs):
+        raise AssertionError("must be rejected before the model is loaded")
+
+    monkeypatch.setattr(i_module, "new_session", fail)
+    monkeypatch.setattr(i_module, "remove", fail)
+    src, dst = tmp_path / "in.png", tmp_path / "out.png"
+    src.write_bytes(b"not an image")
+
+    result = CliRunner().invoke(i_module.i_command, ["-x", extras, str(src), str(dst)])
+
+    assert result.exit_code == 2
+    assert "extras must be a valid JSON string" in result.output
+    assert not dst.exists()

@@ -103,48 +103,23 @@ class Unet2ClothSession(BaseSession):
         # turns a boundary between classes 1 and 3 into a line of class 2.
         mask = mask.resize(img.size, Image.Resampling.NEAREST)
 
-        masks = []
-
         cloth_category = kwargs.get("cc") or kwargs.get("cloth_category")
 
-        def upper_cloth():
-            mask1 = mask.copy()
-            mask1.putpalette(palette1)
-            mask1 = mask1.convert("RGB").convert("L")
-            masks.append(mask1)
-
-        def lower_cloth():
-            mask2 = mask.copy()
-            mask2.putpalette(palette2)
-            mask2 = mask2.convert("RGB").convert("L")
-            masks.append(mask2)
-
-        def full_cloth():
-            mask3 = mask.copy()
-            mask3.putpalette(palette3)
-            mask3 = mask3.convert("RGB").convert("L")
-            masks.append(mask3)
-
-        def full_attire():
-            mask4 = mask.copy()
-            mask4.putpalette(palette4)
-            mask4 = mask4.convert("RGB").convert("L")
-            masks.append(mask4)
+        def category_mask(palette: List[int]) -> PILImage:
+            # Each palette entry has equal R, G and B values. Map the labels
+            # directly to luminance without a full-size RGB intermediate.
+            levels = palette[::3]
+            return mask.point(levels + [0] * (256 - len(levels)))
 
         if cloth_category == "upper":
-            upper_cloth()
-        elif cloth_category == "lower":
-            lower_cloth()
-        elif cloth_category == "full":
-            full_cloth()
-        elif cloth_category == "attire":
-            full_attire()
-        else:
-            upper_cloth()
-            lower_cloth()
-            full_cloth()
-
-        return masks
+            return [category_mask(palette1)]
+        if cloth_category == "lower":
+            return [category_mask(palette2)]
+        if cloth_category == "full":
+            return [category_mask(palette3)]
+        if cloth_category == "attire":
+            return [category_mask(palette4)]
+        return [category_mask(p) for p in (palette1, palette2, palette3)]
 
     @classmethod
     def download_models(cls, *args, **kwargs):
