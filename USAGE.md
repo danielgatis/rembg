@@ -38,7 +38,7 @@ output = remove(input, session=session)
 By default, `remove` initialises a new session every call. This can be a large bottleneck if you're having to process multiple images. Initialise a session and pass it in to the `remove` function for fast multi-image support
 
 ```python
-model_name = "unet"
+model_name = "u2netp"
 rembg_session = new_session(model_name)
 for img in images:
     output = remove(img, session=rembg_session)
