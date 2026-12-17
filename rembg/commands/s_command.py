@@ -12,9 +12,9 @@ from urllib.parse import urljoin, urlparse
 import aiohttp
 import click
 import uvicorn
-from asyncer import asyncify
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse, Response
 
 from .. import __version__
@@ -683,7 +683,7 @@ def s_command(
                         raise HTTPException(
                             status_code=400, detail="Image exceeds maximum size."
                         )
-                    return await asyncify(im_without_bg)(file, commons)
+                    return await run_in_threadpool(im_without_bg, file, commons)  # type: ignore
 
             raise HTTPException(status_code=400, detail="Too many redirects.")
 
@@ -700,7 +700,7 @@ def s_command(
         ),
         commons: CommonQueryPostParams = Depends(),
     ):
-        return await asyncify(im_without_bg)(file, commons)  # type: ignore
+        return await run_in_threadpool(im_without_bg, file, commons)  # type: ignore
 
     def gr_app(app):
         _fix_bare_socks_proxy_scheme()

@@ -24,8 +24,7 @@ from PIL.Image import Image as PILImage
 from pymatting.alpha.estimate_alpha_cf import estimate_alpha_cf
 from pymatting.foreground.estimate_foreground_ml import estimate_foreground_ml
 from pymatting.util.util import stack_images
-from scipy.ndimage import binary_erosion, gaussian_filter
-from skimage.morphology import disk, opening
+from scipy.ndimage import binary_erosion, gaussian_filter, grey_opening
 
 from .matting import vitmatte_alpha
 from .session_factory import new_session
@@ -34,7 +33,8 @@ from .sessions.base import BaseSession
 
 ort.set_default_logger_severity(3)
 
-kernel = disk(1)
+# 3x3 cross, the same footprint as skimage.morphology.disk(1).
+kernel = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=np.uint8)
 
 
 class ReturnType(Enum):
@@ -214,7 +214,7 @@ def post_process(mask: np.ndarray) -> np.ndarray:
     args:
         mask: Binary Numpy Mask
     """
-    mask = opening(mask, kernel)
+    mask = grey_opening(mask, footprint=kernel)
     mask = gaussian_filter(mask.astype(np.float64), sigma=2)
     mask = np.where(mask < 127, 0, 255).astype(np.uint8)
     return mask

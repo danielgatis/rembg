@@ -5,7 +5,7 @@ import time
 from typing import List, Union, cast
 
 import click
-import filetype
+from PIL import Image, UnidentifiedImageError
 from tqdm import tqdm
 from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
@@ -13,6 +13,22 @@ from watchdog.observers import Observer
 from ..bg import remove
 from ..session_factory import new_session
 from ..sessions import sessions, sessions_names
+
+
+def _is_image(path: pathlib.Path) -> bool:
+    """Whether Pillow recognises `path` as an image, reading only its header.
+
+    Files Pillow cannot identify or read are skipped. Any other error (a
+    decompression bomb, say) counts as an image so that `remove` reports it
+    instead of the file being skipped without a word.
+    """
+    try:
+        with Image.open(path):
+            return True
+    except (UnidentifiedImageError, OSError):
+        return False
+    except Exception:
+        return True
 
 
 def _billable_count(inputs: List[pathlib.Path], output: pathlib.Path) -> int:
@@ -26,8 +42,7 @@ def _billable_count(inputs: List[pathlib.Path], output: pathlib.Path) -> int:
     for each_input in inputs:
         if each_input.is_dir():
             continue
-        mimetype = filetype.guess(each_input)
-        if mimetype is None or mimetype.mime.find("image") < 0:
+        if not _is_image(each_input):
             continue
         if (output / each_input.name).with_suffix(".png").exists():
             continue
@@ -245,10 +260,7 @@ def p_command(
 
     def process(each_input: pathlib.Path) -> None:
         try:
-            mimetype = filetype.guess(each_input)
-            if mimetype is None:
-                return
-            if mimetype.mime.find("image") < 0:
+            if not _is_image(each_input):
                 return
 
             each_output = (output / each_input.name).with_suffix(".png")

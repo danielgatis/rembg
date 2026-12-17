@@ -22,11 +22,11 @@ from typing import Dict, Optional
 
 import numpy as np
 import onnxruntime as ort
-import pooch
 from PIL import Image
 from PIL.Image import Image as PILImage
 from scipy.ndimage import binary_erosion
 
+from . import download
 from .sessions.base import BaseSession
 
 # The resolution the checkpoints were exported at. Fixed on purpose; see above.
@@ -88,7 +88,7 @@ class _ViTMatteFiles(BaseSession):
         if existing is not None:
             return existing
 
-        pooch.retrieve(
+        download.retrieve(
             f"{BASE_URL}/{fname}",
             None if cls.checksum_disabled() else f"sha256:{spec['sha256']}",
             fname=fname,

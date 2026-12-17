@@ -2,10 +2,10 @@ import os
 from typing import List
 
 import numpy as np
-import pooch
 from PIL import Image
 from PIL.Image import Image as PILImage
 
+from .. import download
 from .base import BaseSession
 
 
@@ -45,7 +45,7 @@ class DisSession(BaseSession):
         """
         Downloads the pre-trained model file.
 
-        This class method downloads the pre-trained model file from a specified URL using the pooch library.
+        This class method downloads the pre-trained model file from a specified URL.
 
         Parameters:
             args: Additional positional arguments.
@@ -59,7 +59,7 @@ class DisSession(BaseSession):
         if existing is not None:
             return existing
 
-        pooch.retrieve(
+        download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx",
             (
                 None

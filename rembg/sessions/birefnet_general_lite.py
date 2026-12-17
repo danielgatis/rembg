@@ -1,7 +1,6 @@
 import os
 
-import pooch
-
+from .. import download
 from . import BiRefNetSessionGeneral
 
 
@@ -27,7 +26,7 @@ class BiRefNetSessionGeneralLite(BiRefNetSessionGeneral):
         if existing is not None:
             return existing
 
-        pooch.retrieve(
+        download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/BiRefNet-general-bb_swin_v1_tiny-epoch_232.onnx",
             (
                 None
