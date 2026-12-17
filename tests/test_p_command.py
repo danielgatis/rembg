@@ -189,3 +189,55 @@ def test_watch_only_stops_on_exact_stop_file_name(tmp_path, processed, watch_eve
     assert result.exit_code == 0
     assert nonstop.read_text() == "keep me"
     assert not (src / "stop.txt").exists()
+
+
+def encoded(fmt):
+    buf = io.BytesIO()
+    Image.new("RGB", (8, 8), "red").save(buf, format=fmt)
+    return buf.getvalue()
+
+
+@pytest.mark.parametrize("fmt", ["PNG", "JPEG", "TGA", "PPM"])
+def test_is_image_accepts_formats_pillow_reads(tmp_path, fmt):
+    path = tmp_path / "picture"
+    path.write_bytes(encoded(fmt))
+
+    assert p_module._is_image(path)
+
+
+@pytest.mark.parametrize(
+    "data", [b"", b"just some notes", b"%PDF-1.7\n", b"\xff\xd8\xff"]
+)
+def test_is_image_rejects_files_pillow_cannot_identify(tmp_path, data):
+    path = tmp_path / "file"
+    path.write_bytes(data)
+
+    assert not p_module._is_image(path)
+
+
+def test_is_image_rejects_missing_file(tmp_path):
+    assert not p_module._is_image(tmp_path / "gone.png")
+
+
+def test_is_image_lets_other_errors_reach_remove(tmp_path, monkeypatch):
+    """A decompression bomb is an image; `remove` should report it, not skip it."""
+    path = tmp_path / "huge.png"
+    path.write_bytes(encoded("PNG"))
+    monkeypatch.setattr(Image, "MAX_IMAGE_PIXELS", 1)
+
+    assert p_module._is_image(path)
+
+
+def test_only_images_are_processed(tmp_path, processed):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "photo.tga").write_bytes(encoded("TGA"))
+    (src / "photo2.ppm").write_bytes(encoded("PPM"))
+    (src / "notes.txt").write_text("not an image")
+    (src / "broken.jpg").write_bytes(b"\xff\xd8\xff")
+
+    result = run(src, dst)
+
+    assert result.exit_code == 0, result.output
+    assert sorted(p.name for p in dst.iterdir()) == ["photo.png", "photo2.png"]
+    assert len(processed) == 2

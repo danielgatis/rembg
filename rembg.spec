@@ -46,7 +46,6 @@ a = Analysis(
         'aiohttp',
         'gradio',
         'watchdog',
-        'sniffio',
         'multipart',
     ],
     hookspath=[],
