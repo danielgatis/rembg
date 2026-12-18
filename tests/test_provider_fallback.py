@@ -89,3 +89,26 @@ def test_survives_a_session_that_cannot_report_providers():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         session._warn_on_provider_fallback(["CUDAExecutionProvider"])
+
+
+def test_warns_when_any_of_several_sessions_fell_back():
+    """SAM builds two sessions; one on CPU is enough to be slow."""
+    session = BaseSession.__new__(BaseSession)
+    encoder = FakeInner(["CUDAExecutionProvider", "CPUExecutionProvider"])
+    decoder = FakeInner(["CPUExecutionProvider"])
+
+    with pytest.warns(RuntimeWarning, match="running on CPU"):
+        session._warn_on_provider_fallback(
+            ["CUDAExecutionProvider", "CPUExecutionProvider"], [encoder, decoder]
+        )
+
+
+def test_no_warning_when_every_session_is_accelerated():
+    session = BaseSession.__new__(BaseSession)
+    active = ["CUDAExecutionProvider", "CPUExecutionProvider"]
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        session._warn_on_provider_fallback(
+            active, [FakeInner(active), FakeInner(active)]
+        )

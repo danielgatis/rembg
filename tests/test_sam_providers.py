@@ -39,3 +39,24 @@ def test_sam_picks_the_gpu_like_other_sessions(created, monkeypatch):
     SamSession("sam", ort.SessionOptions())
 
     assert created == [["CUDAExecutionProvider", "CPUExecutionProvider"]] * 2
+
+
+def test_sam_warns_when_its_sessions_fall_back_to_cpu(monkeypatch):
+    """SAM gets the same CPU fallback warning as the other sessions (#841)."""
+
+    class CpuOnly:
+        def __init__(self, path, sess_options=None, providers=None):
+            pass
+
+        def get_providers(self):
+            return ["CPUExecutionProvider"]
+
+    monkeypatch.setattr(ort, "InferenceSession", CpuOnly)
+    monkeypatch.setattr(
+        SamSession,
+        "download_models",
+        classmethod(lambda cls, *args, **kwargs: ("encoder.onnx", "decoder.onnx")),
+    )
+
+    with pytest.warns(RuntimeWarning, match="running on CPU"):
+        SamSession("sam", ort.SessionOptions(), providers=["CUDAExecutionProvider"])

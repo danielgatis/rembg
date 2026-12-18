@@ -301,6 +301,8 @@ class SamSession(BaseSession):
             providers=providers,
         )
 
+        self._warn_on_provider_fallback(providers, [self.encoder, self.decoder])
+
     def predict(
         self,
         img: PILImage,
