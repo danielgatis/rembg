@@ -1,6 +1,6 @@
 import os
 import warnings
-from typing import Dict, List, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
 import onnxruntime as ort
@@ -54,25 +54,33 @@ class BaseSession:
     def _accelerated_providers(providers: List[str]) -> List[str]:
         return [p for p in providers if p != "CPUExecutionProvider"]
 
-    def _warn_on_provider_fallback(self, requested: List[str]) -> None:
-        """Warn when an accelerator was asked for but the session runs on CPU.
+    def _warn_on_provider_fallback(
+        self, requested: List[str], sessions: Optional[Sequence[Any]] = None
+    ) -> None:
+        """Warn when an accelerator was asked for but a session runs on CPU.
 
         `get_available_providers()` lists a provider whenever its shim ships
         with onnxruntime, even if the CUDA/cuDNN libraries it links against are
         absent. Session creation then logs to stderr and quietly falls back to
         CPU, so inference is 10-20x slower with no signal in Python. Compare
         what was asked for against what the session actually got.
+
+        `sessions` defaults to `inner_session`; pass every InferenceSession a
+        subclass builds (SAM has an encoder and a decoder) to check them all.
         """
         wanted = self._accelerated_providers(requested)
         if not wanted:
             return
 
+        if sessions is None:
+            sessions = [self.inner_session]
+
         try:
-            active = self.inner_session.get_providers()
+            actives = [session.get_providers() for session in sessions]
         except Exception:  # pragma: no cover - defensive
             return
 
-        if self._accelerated_providers(active):
+        if all(self._accelerated_providers(active) for active in actives):
             return
 
         warnings.warn(
