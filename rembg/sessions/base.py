@@ -15,24 +15,7 @@ class BaseSession:
         """Initialize an instance of the BaseSession class."""
         self.model_name = model_name
 
-        if "providers" in kwargs and isinstance(kwargs["providers"], list):
-            providers = kwargs.pop("providers")
-        else:
-            device_type = ort.get_device()
-            if (
-                device_type == "GPU"
-                and "CUDAExecutionProvider" in ort.get_available_providers()
-            ):
-                providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
-            elif (
-                device_type[0:3] == "GPU"
-                and "ROCMExecutionProvider" in ort.get_available_providers()
-            ):
-                providers = ["ROCMExecutionProvider", "CPUExecutionProvider"]
-            elif "OpenVINOExecutionProvider" in ort.get_available_providers():
-                providers = ["OpenVINOExecutionProvider", "CPUExecutionProvider"]
-            else:
-                providers = ["CPUExecutionProvider"]
+        providers = self._select_providers(kwargs)
 
         self.inner_session = ort.InferenceSession(
             str(self.__class__.download_models(*args, **kwargs)),
@@ -41,6 +24,31 @@ class BaseSession:
         )
 
         self._warn_on_provider_fallback(providers)
+
+    @staticmethod
+    def _select_providers(kwargs: Dict) -> List[str]:
+        """Pop the caller's `providers` list, or pick the best one available.
+
+        onnxruntime runs on CPU alone when no providers are passed, even when a
+        GPU provider is installed, so every InferenceSession needs this list.
+        """
+        if "providers" in kwargs and isinstance(kwargs["providers"], list):
+            return kwargs.pop("providers")
+
+        device_type = ort.get_device()
+        if (
+            device_type == "GPU"
+            and "CUDAExecutionProvider" in ort.get_available_providers()
+        ):
+            return ["CUDAExecutionProvider", "CPUExecutionProvider"]
+        if (
+            device_type[0:3] == "GPU"
+            and "ROCMExecutionProvider" in ort.get_available_providers()
+        ):
+            return ["ROCMExecutionProvider", "CPUExecutionProvider"]
+        if "OpenVINOExecutionProvider" in ort.get_available_providers():
+            return ["OpenVINOExecutionProvider", "CPUExecutionProvider"]
+        return ["CPUExecutionProvider"]
 
     @staticmethod
     def _accelerated_providers(providers: List[str]) -> List[str]:

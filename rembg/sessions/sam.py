@@ -287,14 +287,18 @@ class SamSession(BaseSession):
         """
         self.model_name = model_name
 
+        providers = self._select_providers(kwargs)
+
         paths = self.__class__.download_models(*args, **kwargs)
         self.encoder = ort.InferenceSession(
             str(paths[0]),
             sess_options=sess_opts,
+            providers=providers,
         )
         self.decoder = ort.InferenceSession(
             str(paths[1]),
             sess_options=sess_opts,
+            providers=providers,
         )
 
     def predict(
