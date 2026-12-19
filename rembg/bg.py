@@ -354,6 +354,10 @@ def remove(
         img.mode == "I" and source_format == "PPM"
     ):
         img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
+    elif img.mode == "La":
+        # Pillow cannot convert premultiplied grayscale directly to the RGB
+        # input used by the session or the RGBA output used by the cutout.
+        img = img.convert("LA")
 
     if session is None:
         session = new_session("bria-rmbg", *args, **kwargs)
