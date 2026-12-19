@@ -19,17 +19,24 @@ except ImportError:
     )
     sys.exit(1)
 
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, UnidentifiedImageError
 from PIL.Image import Image as PILImage
 from pymatting.alpha.estimate_alpha_cf import estimate_alpha_cf
 from pymatting.foreground.estimate_foreground_ml import estimate_foreground_ml
 from pymatting.util.util import stack_images
 from scipy.ndimage import binary_erosion, gaussian_filter, grey_opening
 
+from .image_formats import (
+    HEIF_MISSING_MESSAGE,
+    is_heif_bytes,
+    register_heif_support,
+)
 from .matting import vitmatte_alpha
 from .session_factory import new_session
 from .sessions import sessions, sessions_names, sessions_names_downloadable
 from .sessions.base import BaseSession
+
+register_heif_support()
 
 ort.set_default_logger_severity(3)
 
@@ -324,7 +331,13 @@ def remove(
         img = cast(PILImage, Image.fromarray(data))
     elif isinstance(data, bytes) or force_return_bytes:
         return_type = ReturnType.BYTES
-        img = cast(PILImage, Image.open(io.BytesIO(cast(bytes, data))))
+        raw_bytes = cast(bytes, data)
+        try:
+            img = cast(PILImage, Image.open(io.BytesIO(raw_bytes)))
+        except UnidentifiedImageError as exc:
+            if not register_heif_support() and is_heif_bytes(raw_bytes):
+                raise UnidentifiedImageError(HEIF_MISSING_MESSAGE) from exc
+            raise
     else:
         raise ValueError(
             "Input type {} is not supported. Try using force_return_bytes=True to force python bytes output".format(
