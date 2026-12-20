@@ -419,6 +419,13 @@ def remove(
     if bgcolor is not None and not only_mask:
         cutout = apply_background_color(cutout, bgcolor)
 
+    # Keep the color profile: without it, viewers read the pixels of a Display P3
+    # or Adobe RGB photo as sRGB and show the wrong colors. A gray or CMYK profile
+    # does not describe the RGBA cutout, and a mask has no color.
+    icc_profile = original.info.get("icc_profile")
+    if icc_profile and not only_mask and original.mode in ("RGB", "RGBA", "P"):
+        cutout.info["icc_profile"] = icc_profile
+
     if ReturnType.PILLOW == return_type:
         return cutout
 
