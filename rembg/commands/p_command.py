@@ -33,7 +33,9 @@ def _is_image(path: pathlib.Path) -> bool:
             return True
     except UnidentifiedImageError:
         if not heif_ready and is_heif_extension(path.name):
-            click.echo(f"warning: skipping '{path.name}' — {HEIF_MISSING_MESSAGE}", err=True)
+            click.echo(
+                f"warning: skipping '{path.name}' — {HEIF_MISSING_MESSAGE}", err=True
+            )
         return False
     except OSError:
         return False
