@@ -11,6 +11,11 @@ from watchdog.events import FileSystemEvent, FileSystemEventHandler
 from watchdog.observers import Observer
 
 from ..bg import remove
+from ..image_formats import (
+    HEIF_MISSING_MESSAGE,
+    is_heif_extension,
+    register_heif_support,
+)
 from ..session_factory import new_session
 from ..sessions import sessions, sessions_names
 
@@ -22,10 +27,17 @@ def _is_image(path: pathlib.Path) -> bool:
     decompression bomb, say) counts as an image so that `remove` reports it
     instead of the file being skipped without a word.
     """
+    heif_ready = register_heif_support()
     try:
         with Image.open(path):
             return True
-    except (UnidentifiedImageError, OSError):
+    except UnidentifiedImageError:
+        if not heif_ready and is_heif_extension(path.name):
+            click.echo(
+                f"warning: skipping '{path.name}' — {HEIF_MISSING_MESSAGE}", err=True
+            )
+        return False
+    except OSError:
         return False
     except Exception:
         return True
