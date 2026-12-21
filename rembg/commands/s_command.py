@@ -507,9 +507,16 @@ def s_command(
             ppm: bool = Form(default=False, description="Post Process Mask"),
             dc: bool = Form(default=False, description="Decontaminate Edges"),
             vm: bool = Form(default=False, description="Refine Edges with ViTMatte"),
-            bgc: Optional[str] = Query(default=None, description="Background Color"),
-            extras: Optional[str] = Query(
+            bgc: Optional[str] = Form(default=None, description="Background Color"),
+            extras: Optional[str] = Form(
                 default=None, description="Extra parameters as JSON"
+            ),
+            # These two used to be read only from the query string.
+            query_bgc: Optional[str] = Query(
+                default=None, alias="bgc", include_in_schema=False
+            ),
+            query_extras: Optional[str] = Query(
+                default=None, alias="extras", include_in_schema=False
             ),
         ):
             self.model = model
@@ -521,9 +528,9 @@ def s_command(
             self.ppm = ppm
             self.dc = dc
             self.vm = vm
-            self.extras = extras
+            self.extras = extras or query_extras
             try:
-                self.bgc = _parse_bgcolor(bgc)
+                self.bgc = _parse_bgcolor(bgc or query_bgc)
             except ValueError as e:
                 raise HTTPException(status_code=400, detail=str(e))
 

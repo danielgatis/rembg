@@ -119,6 +119,20 @@ def test_valid_bgcolor_is_accepted(png, built, bgc):
     assert post(make_client(), png, bgc=bgc).status_code == 200
 
 
+@pytest.mark.parametrize("where", ["data", "params"])
+def test_upload_reads_bgcolor_and_extras(png, built, where):
+    """Form fields work like the other options; the query string still works."""
+    options = {"bgc": "255,0,0", "extras": json.dumps({"putalpha": True})}
+    with mock.patch.object(s_command, "remove", return_value=png) as remove:
+        response = make_client().post(
+            "/api/remove", files={"file": png}, **{where: options}
+        )
+
+    assert response.status_code == 200
+    assert remove.call_args.kwargs["bgcolor"] == (255, 0, 0, 255)
+    assert remove.call_args.kwargs["putalpha"] is True
+
+
 def test_erode_size_is_bounded(png, built):
     client = make_client()
 
