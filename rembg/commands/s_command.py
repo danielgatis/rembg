@@ -685,12 +685,16 @@ def s_command(
                             status_code=400, detail="Image exceeds maximum size."
                         )
 
-                    file = await response.content.read(max_bytes + 1)
-                    if len(file) > max_bytes:
-                        raise HTTPException(
-                            status_code=400, detail="Image exceeds maximum size."
-                        )
-                    return await run_in_threadpool(im_without_bg, file, commons)  # type: ignore
+                    # content.read(n) returns as soon as any data has arrived, so
+                    # one call gets only the first part of most images.
+                    file = bytearray()
+                    async for chunk in response.content.iter_any():
+                        file += chunk
+                        if len(file) > max_bytes:
+                            raise HTTPException(
+                                status_code=400, detail="Image exceeds maximum size."
+                            )
+                    return await run_in_threadpool(im_without_bg, bytes(file), commons)  # type: ignore
 
             raise HTTPException(status_code=400, detail="Too many redirects.")
 

@@ -1,6 +1,9 @@
 import importlib
 import io
 import json
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
 import pytest
@@ -182,4 +185,57 @@ def test_oversized_chunked_upload_is_rejected(built, small_upload_limit):
         headers={"Content-Type": "multipart/form-data; boundary=x"},
     )
     assert r.status_code == 413
+    assert built == []
+
+
+@pytest.fixture
+def image_host():
+    """A local web server. `image_host(body, send_length)` returns a URL whose body
+    comes in two parts with a pause between them, like a photo over a network."""
+    served = {}
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            body, send_length = served[self.path]
+            self.send_response(200)
+            if send_length:
+                self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            middle = len(body) // 2
+            self.wfile.write(body[:middle])
+            time.sleep(0.1)
+            self.wfile.write(body[middle:])
+
+        def log_message(self, *args):
+            pass
+
+    httpd = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+
+    def serve(body, send_length):
+        served["/image"] = (body, send_length)
+        return f"http://127.0.0.1:{httpd.server_address[1]}/image"
+
+    # /api/remove refuses to fetch from internal addresses like this one.
+    with mock.patch.object(s_command, "_is_blocked_ip", return_value=False):
+        yield serve
+
+    httpd.shutdown()
+    httpd.server_close()
+
+
+@pytest.mark.parametrize("send_length", [True, False])
+def test_image_from_url_is_read_to_the_end(png, built, image_host, send_length):
+    url = image_host(png, send_length)
+    r = make_client().get("/api/remove", params={"url": url})
+    assert r.status_code == 200
+    assert Image.open(io.BytesIO(r.content)).size == (4, 4)
+
+
+def test_oversized_image_from_url_is_rejected(built, image_host, small_upload_limit):
+    """A body without Content-Length is counted as it streams in."""
+    url = image_host(b"\0" * (small_upload_limit + 1), send_length=False)
+    r = make_client().get("/api/remove", params={"url": url})
+    assert r.status_code == 400
+    assert r.json() == {"detail": "Image exceeds maximum size."}
     assert built == []
