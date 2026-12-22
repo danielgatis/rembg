@@ -122,7 +122,10 @@ def m_command(dry_run: bool, delete_source: bool, clean_orphans: bool) -> None:
 
         dst.parent.mkdir(parents=True, exist_ok=True)
         # Copy first, then unlink, so an interrupted run cannot lose the file.
-        shutil.copy2(src, dst)
+        # Write then rename, so a partial copy never gets the model name.
+        tmp = dst.with_name(dst.name + ".tmp")
+        shutil.copy2(src, tmp)
+        os.replace(tmp, dst)
         if delete_source:
             os.remove(src)
 

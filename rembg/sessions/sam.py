@@ -445,11 +445,11 @@ class SamSession(BaseSession):
                 content.extend(open(fbin, "rb").read())
                 os.remove(fbin)
 
-            with open(
-                os.path.join(target, "sam_vit_h_4b8939.encoder_data.bin"),
-                "wb",
-            ) as fp:
+            # Write then rename: the check above only tests that the file exists.
+            blob = os.path.join(target, "sam_vit_h_4b8939.encoder_data.bin")
+            with open(f"{blob}.tmp", "wb") as fp:
                 fp.write(content)
+            os.replace(f"{blob}.tmp", blob)
 
         return (
             os.path.join(target, fname_encoder),

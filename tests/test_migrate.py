@@ -1,7 +1,13 @@
+import builtins
+import errno
+import shutil
+from pathlib import Path
+
 import pytest
 from click.testing import CliRunner
 
 from rembg.commands.m_command import m_command
+from rembg.sessions import sam
 
 
 @pytest.fixture
@@ -123,3 +129,60 @@ def test_same_source_and_target_is_refused(monkeypatch, tmp_path):
 
     assert result.exit_code == 0
     assert "nothing to migrate" in result.output
+
+
+def disk_full():
+    return OSError(errno.ENOSPC, "No space left on device")
+
+
+def test_interrupted_copy_is_repeated(layout, monkeypatch):
+    def partial_copy(src, dst):
+        Path(dst).write_bytes(Path(src).read_bytes()[:1])
+        raise disk_full()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(shutil, "copy2", partial_copy)
+        CliRunner().invoke(m_command, [])
+    result = CliRunner().invoke(m_command, [])
+
+    assert result.exit_code == 0
+    copies = list((layout["new"] / "models").glob("*/*.onnx"))
+    assert len(copies) == 4
+    for copy in copies:
+        assert copy.read_bytes() == (layout["legacy"] / copy.name).read_bytes()
+
+
+def test_interrupted_sam_blob_is_written_again(monkeypatch, tmp_path):
+    monkeypatch.setenv("U2NET_HOME", str(tmp_path))
+
+    def retrieve(url, known_hash, fname, path, **kwargs):
+        Path(path).mkdir(parents=True, exist_ok=True)
+        (Path(path) / fname).write_bytes(b"x" * 100)
+
+    class FullDisk:
+        def __init__(self, path):
+            self.file = builtins.open(path, "wb")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            self.file.close()
+
+        def write(self, data):
+            self.file.write(data[:1])
+            raise disk_full()
+
+    def failing_open(path, mode="r"):
+        return FullDisk(path) if mode == "wb" else builtins.open(path, mode)
+
+    monkeypatch.setattr(sam.download, "retrieve", retrieve)
+    with monkeypatch.context() as patch:
+        patch.setattr(sam, "open", failing_open, raising=False)
+        with pytest.raises(OSError, match="No space left"):
+            sam.SamSession.download_models(sam_model="sam_vit_h_4b8939")
+
+    encoder, _ = sam.SamSession.download_models(sam_model="sam_vit_h_4b8939")
+
+    blob = Path(encoder).parent / "sam_vit_h_4b8939.encoder_data.bin"
+    assert blob.stat().st_size == 300
