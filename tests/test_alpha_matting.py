@@ -27,3 +27,16 @@ def test_alpha_matting_refines_non_rgb_edges(mode):
     alpha = np.asarray(result)[:, :, 3]
     assert alpha[16, 13] > 200
     assert alpha[16, 15] < 50
+
+
+@pytest.mark.parametrize("option", ["alpha_matting", "vitmatte"])
+def test_refined_cutouts_keep_input_transparency(option, monkeypatch):
+    monkeypatch.setattr("rembg.bg.vitmatte_alpha", lambda img, mask, **_: mask)
+    img = Image.new("RGBA", (32, 32), (200, 90, 60, 255))
+    img.putpixel((4, 16), (200, 90, 60, 0))
+
+    result = remove(img, session=HalfMaskSession(), **{option: True})
+
+    alpha = np.asarray(result)[:, :, 3]
+    assert alpha[16, 4] == 0
+    assert alpha[16, 5] == 255

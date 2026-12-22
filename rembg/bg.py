@@ -50,6 +50,17 @@ class ReturnType(Enum):
     NDARRAY = 2
 
 
+def _keep_input_transparency(cutout: PILImage, img: PILImage) -> PILImage:
+    """Scale the alpha of an RGBA cutout by the transparency of the input."""
+    if img.has_transparency_data:
+        # Pillow has no direct "La" to "RGBA" conversion.
+        if img.mode == "La":
+            img = img.convert("LA")
+        alpha = naive_cutout(img, cutout.getchannel("A")).getchannel("A")
+        cutout.putalpha(alpha)
+    return cutout
+
+
 def alpha_matting_cutout(
     img: PILImage,
     mask: PILImage,
@@ -70,12 +81,11 @@ def alpha_matting_cutout(
     """
     # PyMatting expects three color channels. Pillow needs an intermediate
     # unpremultiplied mode to convert "La" to RGB.
-    if img.mode == "La":
-        img = img.convert("LA")
-    if img.mode != "RGB":
-        img = img.convert("RGB")
+    rgb = img.convert("LA") if img.mode == "La" else img
+    if rgb.mode != "RGB":
+        rgb = rgb.convert("RGB")
 
-    img_array = np.asarray(img)
+    img_array = np.asarray(rgb)
     mask_array = np.asarray(mask)
 
     is_foreground = mask_array > foreground_threshold
@@ -104,7 +114,7 @@ def alpha_matting_cutout(
     cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
     cutout = Image.fromarray(cutout)
 
-    return cutout
+    return _keep_input_transparency(cutout, img)
 
 
 def naive_cutout(img: PILImage, mask: PILImage) -> PILImage:
@@ -140,10 +150,9 @@ def decontaminate_cutout(img: PILImage, mask: PILImage) -> PILImage:
     Returns:
         PILImage: The cutout with the background color fringing removed.
     """
-    if img.mode != "RGB":
-        img = img.convert("RGB")
+    rgb = img if img.mode == "RGB" else img.convert("RGB")
 
-    img_normalized = np.asarray(img) / 255.0
+    img_normalized = np.asarray(rgb) / 255.0
     alpha = np.asarray(mask.convert("L")) / 255.0
 
     foreground = estimate_foreground_ml(img_normalized, alpha)
@@ -151,7 +160,7 @@ def decontaminate_cutout(img: PILImage, mask: PILImage) -> PILImage:
 
     cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
 
-    return Image.fromarray(cutout)
+    return _keep_input_transparency(Image.fromarray(cutout), img)
 
 
 def putalpha_cutout(img: PILImage, mask: PILImage) -> PILImage:
