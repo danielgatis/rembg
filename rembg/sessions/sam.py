@@ -71,7 +71,11 @@ def warp_affine(
 
     if image.ndim == 2:
         result = map_coordinates(
-            image.astype(np.float64), [src_y, src_x], order=1, mode="constant", cval=0
+            image.astype(np.float64),
+            [src_y, src_x],
+            order=1,
+            mode="grid-constant",
+            cval=0,
         )
     else:
         result = np.zeros((h, w, image.shape[2]), dtype=np.float64)
@@ -80,7 +84,7 @@ def warp_affine(
                 image[:, :, c].astype(np.float64),
                 [src_y, src_x],
                 order=1,
-                mode="constant",
+                mode="grid-constant",
                 cval=0,
             )
 
