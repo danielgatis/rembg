@@ -121,6 +121,10 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
         except Exception:
             raise click.BadParameter("extras must be a valid JSON string")
 
+    # Open the output only when its content is ready: opening empties the file, which can
+    # be the input itself or the cutout of an earlier run.
+    result = remove(input.read(), session=new_session(model, **kwargs), **kwargs)
+
     if output is None:
         input_name = getattr(input, "name", "")
         if input_name and input_name != "<stdin>" and sys.stdout.isatty():
@@ -128,4 +132,4 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
         else:
             output = click.get_binary_stream("stdout")
 
-    output.write(remove(input.read(), session=new_session(model, **kwargs), **kwargs))
+    output.write(result)
