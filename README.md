@@ -89,6 +89,32 @@ pip install "rembg[rocm]" # for library
 pip install "rembg[rocm,cli]" # for library + cli
 ```
 
+### Apple Silicon (CoreML)
+
+rembg runs on the CPU on macOS. The `onnxruntime` macOS wheels also include CoreML, which you can turn on with `providers`:
+
+```python
+from rembg import new_session
+
+session = new_session(
+    "isnet-general-use",
+    providers=[
+        ("CoreMLExecutionProvider", {"ModelCacheDirectory": "/path/to/cache"}),
+        "CPUExecutionProvider",
+    ],
+)
+```
+
+Or with the CLI:
+
+```shell
+rembg p -m isnet-general-use -x '{"providers": [["CoreMLExecutionProvider", {"ModelCacheDirectory": "/path/to/cache"}], "CPUExecutionProvider"]}' path/to/input path/to/output
+```
+
+CoreML compiles the model when the session is created, which takes several seconds. `ModelCacheDirectory` keeps the result for the next run. onnxruntime never clears that directory, so empty it if you replace a model file.
+
+It helps `isnet-general-use` and `u2net_human_seg` when you process many images. Avoid it with `birefnet-general`: compiling it can take minutes and a lot of memory. See the [CoreML options](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html).
+
 ## Usage as a CLI
 
 After installation, you can use rembg by typing `rembg` in your terminal.

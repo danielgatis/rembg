@@ -1,11 +1,14 @@
 import os
 import warnings
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
 from PIL.Image import Image as PILImage
+
+# A provider name, or a (name, options) pair, as onnxruntime takes them.
+Provider = Union[str, Tuple[str, Dict[str, Any]]]
 
 
 class BaseSession:
@@ -26,14 +29,18 @@ class BaseSession:
         self._warn_on_provider_fallback(providers)
 
     @staticmethod
-    def _select_providers(kwargs: Dict) -> List[str]:
+    def _select_providers(kwargs: Dict) -> List[Provider]:
         """Pop the caller's `providers` list, or pick the best one available.
 
         onnxruntime runs on CPU alone when no providers are passed, even when a
         GPU provider is installed, so every InferenceSession needs this list.
         """
         if "providers" in kwargs and isinstance(kwargs["providers"], list):
-            return kwargs.pop("providers")
+            # onnxruntime only takes (name, options) as a tuple, but JSON from
+            # the CLI's --extras can only spell it as a list.
+            return [
+                tuple(p) if isinstance(p, list) else p for p in kwargs.pop("providers")
+            ]
 
         device_type = ort.get_device()
         if (
@@ -51,11 +58,12 @@ class BaseSession:
         return ["CPUExecutionProvider"]
 
     @staticmethod
-    def _accelerated_providers(providers: List[str]) -> List[str]:
-        return [p for p in providers if p != "CPUExecutionProvider"]
+    def _accelerated_providers(providers: Sequence[Provider]) -> List[str]:
+        names = [p if isinstance(p, str) else p[0] for p in providers]
+        return [name for name in names if name != "CPUExecutionProvider"]
 
     def _warn_on_provider_fallback(
-        self, requested: List[str], sessions: Optional[Sequence[Any]] = None
+        self, requested: Sequence[Provider], sessions: Optional[Sequence[Any]] = None
     ) -> None:
         """Warn when an accelerator was asked for but a session runs on CPU.
 
