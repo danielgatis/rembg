@@ -768,7 +768,9 @@ def s_command(
         interface = gr.Interface(
             inference,
             [
-                gr.components.Image(type="pil", label="Input"),
+                # Gradio converts uploads to RGB by default, which drops transparency
+                # and turns 16-bit grayscale white. remove() handles every mode.
+                gr.components.Image(type="pil", image_mode=None, label="Input"),
                 gr.components.Dropdown(model_names, value="bria-rmbg", label="Models"),
                 gr.components.Checkbox(value=True, label="Alpha matting"),
                 gr.components.Slider(
