@@ -335,7 +335,7 @@ class _SessionCache:
     "-t",
     "--threads",
     default=None,
-    type=int,
+    type=click.IntRange(min=1),
     show_default=True,
     help="number of worker threads",
 )
@@ -571,10 +571,9 @@ def s_command(
             pass
 
         if threads is not None:
-            from anyio import CapacityLimiter
-            from anyio.lowlevel import RunVar
+            from anyio.to_thread import current_default_thread_limiter
 
-            RunVar("_default_thread_limiter").set(CapacityLimiter(threads))
+            current_default_thread_limiter().total_tokens = threads
 
     def _resolve_public_ips(host: str) -> list[str]:
         """Resolve a hostname to IPs, rejecting the request if any resolved

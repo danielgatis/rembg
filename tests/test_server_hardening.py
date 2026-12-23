@@ -3,6 +3,7 @@ import io
 import json
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from unittest import mock
 
@@ -84,6 +85,35 @@ def test_session_cache_is_bounded(png, built):
     # "a" was evicted, so asking for it again builds a new session.
     post(client, png, extras=json.dumps({"model_path": "a"}))
     assert [s.kwargs["model_path"] for s in built] == ["a", "b", "c", "a"]
+
+
+@pytest.mark.parametrize("threads", [1, 2])
+def test_threads_bounds_parallel_requests(png, threads):
+    """Every image in progress is held in memory, so --threads has to bound them."""
+    lock = threading.Lock()
+    in_progress = 0
+    counts = []
+
+    class SlowSession(FakeSession):
+        def predict(self, img, *args, **kwargs):
+            nonlocal in_progress
+            with lock:
+                in_progress += 1
+                counts.append(in_progress)
+            time.sleep(0.1)
+            with lock:
+                in_progress -= 1
+            return super().predict(img)
+
+    sessions = mock.patch.object(s_command, "new_session", SlowSession)
+    browser = mock.patch.object(s_command.webbrowser, "open")
+    # As a context manager, the client runs the startup handler too.
+    with sessions, browser, make_client("--threads", str(threads)) as client:
+        with ThreadPoolExecutor(6) as pool:
+            codes = list(pool.map(lambda _: post(client, png).status_code, range(6)))
+
+    assert codes == [200] * 6
+    assert max(counts) == threads
 
 
 def test_predict_extras_reuse_the_cached_session(png, built):
