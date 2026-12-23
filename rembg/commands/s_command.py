@@ -50,6 +50,15 @@ def _fix_bare_socks_proxy_scheme() -> None:
             os.environ[name] = "socks5://" + value[len("socks://") :]
 
 
+def _server_url(host: str, port: int) -> str:
+    """Return the address at which a browser on this computer reaches the server."""
+    if host in ("0.0.0.0", "::"):  # listens on every address
+        host = "localhost"
+    elif ":" in host:
+        host = f"[{host}]"
+    return f"http://{host}:{port}"
+
+
 def _unwrap_ipv6(
     ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address],
 ) -> Union[ipaddress.IPv4Address, ipaddress.IPv6Address]:
@@ -379,6 +388,7 @@ def s_command(
     If the number of worker threads is specified, it sets the thread limiter accordingly.
     """
     sessions = _SessionCache(max_sessions)
+    url = _server_url(host, port)
 
     # Cloud models fall back to the API key in this server's environment, so
     # serving them by default would let anyone reaching the port spend it.
@@ -573,10 +583,12 @@ def s_command(
 
     @app.on_event("startup")
     def startup():
-        try:
-            webbrowser.open(f"http://localhost:{port}")
-        except Exception:
-            pass
+        # Without the UI there is no page at / to show.
+        if not no_ui:
+            try:
+                webbrowser.open(url)
+            except Exception:
+                pass
 
         if threads is not None:
             from anyio.to_thread import current_default_thread_limiter
@@ -782,13 +794,9 @@ def s_command(
         app = gr.mount_gradio_app(app, interface, path="/")
         return app
 
-    print(
-        f"To access the API documentation, go to http://{'localhost' if host == '0.0.0.0' else host}:{port}/api"
-    )
+    print(f"To access the API documentation, go to {url}/api")
     if not no_ui:
-        print(
-            f"To access the UI, go to http://{'localhost' if host == '0.0.0.0' else host}:{port}"
-        )
+        print(f"To access the UI, go to {url}")
 
     uvicorn.run(
         app if no_ui else gr_app(app), host=host, port=port, log_level=log_level

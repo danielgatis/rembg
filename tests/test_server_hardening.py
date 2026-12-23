@@ -1,6 +1,7 @@
 import importlib
 import io
 import json
+import sys
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -114,6 +115,32 @@ def test_threads_bounds_parallel_requests(png, threads):
 
     assert codes == [200] * 6
     assert max(counts) == threads
+
+
+@pytest.mark.parametrize(
+    "args, opened",
+    [
+        (["--no-ui"], []),
+        ([], ["http://localhost:7000"]),
+        (["--host", "192.168.1.5", "--port", "80"], ["http://192.168.1.5:80"]),
+        (["--host", "::"], ["http://localhost:7000"]),
+        (["--host", "::1"], ["http://[::1]:7000"]),
+    ],
+)
+def test_browser_opens_the_ui_if_there_is_one(args, opened):
+    """Without the UI, the page at / is only a 404."""
+    captured = {}
+    gradio = mock.MagicMock(mount_gradio_app=lambda app, *_, **__: app)
+    run = mock.patch.object(
+        s_command.uvicorn, "run", lambda app, **kw: captured.update(app=app)
+    )
+    open_page = mock.patch.object(s_command.webbrowser, "open")
+    with mock.patch.dict(sys.modules, gradio=gradio), run, open_page as browser:
+        s_command.s_command.main(args, standalone_mode=False)
+        # As a context manager, the client runs the startup handler too.
+        with TestClient(captured["app"]):
+            pass
+    assert [call.args[0] for call in browser.call_args_list] == opened
 
 
 def test_predict_extras_reuse_the_cached_session(png, built):
