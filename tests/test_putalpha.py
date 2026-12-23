@@ -98,3 +98,28 @@ def test_putalpha_handles_premultiplied_grayscale_image():
 
     assert cutout.mode == "RGBA"
     assert np.asarray(cutout)[:, :, 3].tolist() == [[255] * 4 + [0] * 4] * 4
+
+
+@pytest.mark.parametrize("mode", ["RGBA", "LA", "La"])
+def test_putalpha_keeps_input_transparency(mode):
+    img = Image.new("LA", (4, 1), (200, 255))
+    img.putalpha(Image.frombytes("L", (4, 1), bytes([255, 128, 0, 255])))
+    img = img.convert(mode)
+    mask = Image.frombytes("L", (4, 1), bytes([255, 255, 255, 0]))
+
+    cutout = putalpha_cutout(img, mask)
+
+    assert np.asarray(cutout)[0, :, 3].tolist() == [255, 128, 0, 0]
+    # Only the alpha is scaled: the color of a visible pixel is left alone.
+    assert np.asarray(cutout)[0, 0, :3].tolist() == [200, 200, 200]
+
+
+def test_putalpha_keeps_palette_transparency():
+    img = Image.new("P", (2, 1))
+    img.putpalette([200, 100, 50, 10, 20, 30])
+    img.putpixel((1, 0), 1)
+    img.info["transparency"] = 1
+
+    cutout = putalpha_cutout(img, Image.new("L", img.size, 255))
+
+    assert np.asarray(cutout)[0, :, 3].tolist() == [255, 0]
