@@ -183,7 +183,7 @@ def putalpha_cutout(img: PILImage, mask: PILImage) -> PILImage:
         img = img.convert("LA")
     cutout = img.convert("RGBA")
     cutout.putalpha(mask)
-    return cutout
+    return _keep_input_transparency(cutout, img)
 
 
 def get_concat_v_multi(imgs: List[PILImage]) -> PILImage:
