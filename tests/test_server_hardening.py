@@ -239,3 +239,28 @@ def test_oversized_image_from_url_is_rejected(built, image_host, small_upload_li
     assert r.status_code == 400
     assert r.json() == {"detail": "Image exceeds maximum size."}
     assert built == []
+
+
+NOT_AN_IMAGE = "The file is not an image or its format is not supported."
+
+
+@pytest.mark.parametrize("body", [b"<html>a web page</html>", b"<svg></svg>", b""])
+def test_upload_of_another_file_is_a_client_error(built, body):
+    r = post(make_client(), body)
+    assert r.status_code == 400
+    assert r.json() == {"detail": NOT_AN_IMAGE}
+
+
+def test_url_of_a_web_page_is_a_client_error(built, image_host):
+    url = image_host(b"<html>a page with the photo</html>", send_length=True)
+    r = make_client().get("/api/remove", params={"url": url})
+    assert r.status_code == 400
+    assert r.json() == {"detail": NOT_AN_IMAGE}
+
+
+def test_heic_upload_without_pillow_heif_says_what_is_missing(built):
+    heic = b"\0\0\0\x18ftypheic" + b"\0" * 12
+    with mock.patch("rembg.bg.register_heif_support", return_value=False):
+        r = post(make_client(), heic)
+    assert r.status_code == 400
+    assert 'pip install "rembg[heif]"' in r.json()["detail"]

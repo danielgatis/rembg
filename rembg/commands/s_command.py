@@ -14,11 +14,13 @@ import click
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
+from PIL import UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse, Response
 
 from .. import __version__
 from ..bg import remove
+from ..image_formats import HEIF_MISSING_MESSAGE
 from ..session_factory import new_session
 from ..sessions import sessions_names, sessions_names_no_credentials
 from ..sessions.base import BaseSession
@@ -545,8 +547,8 @@ def s_command(
         session = sessions.get(commons.model, session_kwargs)
         kwargs = {**session_kwargs, **predict_kwargs}
 
-        return Response(
-            remove(
+        try:
+            cutout = remove(
                 content,
                 session=session,
                 alpha_matting=commons.a,
@@ -559,9 +561,15 @@ def s_command(
                 vitmatte=commons.vm,
                 bgcolor=commons.bgc,
                 **kwargs,
-            ),
-            media_type="image/png",
-        )
+            )
+        except UnidentifiedImageError as e:
+            # Pillow's own message only names a temporary buffer.
+            detail = str(e)
+            if detail != HEIF_MISSING_MESSAGE:
+                detail = "The file is not an image or its format is not supported."
+            raise HTTPException(status_code=400, detail=detail)
+
+        return Response(cutout, media_type="image/png")
 
     @app.on_event("startup")
     def startup():
