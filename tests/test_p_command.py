@@ -178,6 +178,29 @@ def test_watch_processes_renamed_image(tmp_path, processed, watch_events):
     assert processed == [data, data]  # Initial scan, then the rename.
 
 
+def test_watch_processes_image_added_during_first_batch(
+    tmp_path, processed, watch_events, monkeypatch
+):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    first, late = jpeg("red"), jpeg("blue")
+    (src / "first.jpg").write_bytes(first)
+    fake_remove = p_module.remove
+
+    def remove_while_copying(data, *args, **kwargs):
+        # The watch has not started yet, so no event reports this file.
+        (src / "late.jpg").write_bytes(late)
+        return fake_remove(data, *args, **kwargs)
+
+    monkeypatch.setattr(p_module, "remove", remove_while_copying)
+
+    result = run("-w", src, dst)
+
+    assert result.exit_code == 0
+    assert (dst / "late.png").is_file()
+    assert processed == [first, late]
+
+
 def test_watch_only_stops_on_exact_stop_file_name(tmp_path, processed, watch_events):
     src, dst = tmp_path / "in", tmp_path / "out"
     src.mkdir()
