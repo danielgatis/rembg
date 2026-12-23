@@ -94,3 +94,13 @@ def test_decontaminate_leaves_opaque_pixels_alone():
     opaque = np.asarray(mask) == 255
 
     assert np.abs(arr[opaque][:, :3] - FG_COLOR).max() <= 2
+
+
+def test_decontaminate_keeps_input_transparency():
+    img = Image.new("RGBA", (3, 1), (200, 90, 60, 255))
+    img.putalpha(Image.frombytes("L", (3, 1), bytes([255, 128, 0])))
+    mask = Image.new("L", img.size, 255)
+
+    cutout = decontaminate_cutout(img, mask)
+
+    assert np.asarray(cutout.getchannel("A")).tolist() == [[255, 128, 0]]
