@@ -1,6 +1,8 @@
 import importlib
 import io
 import pathlib
+import threading
+import time
 
 import pytest
 from click.testing import CliRunner
@@ -199,6 +201,46 @@ def test_watch_processes_image_added_during_first_batch(
     assert result.exit_code == 0
     assert (dst / "late.png").is_file()
     assert processed == [first, late]
+
+
+@pytest.mark.parametrize("output", ["out", "in/out"])
+def test_watch_processes_images_in_subfolders(tmp_path, processed, output):
+    src, dst = tmp_path / "in", tmp_path / output
+    existing = src / "existing"
+    existing.mkdir(parents=True)
+    (existing / "first.jpg").write_bytes(jpeg("red"))
+
+    def wait_for(name):
+        deadline = time.monotonic() + 10
+        while not (dst / name).exists() and time.monotonic() < deadline:
+            time.sleep(0.05)
+
+    def add_images():
+        wait_for("first.png")
+        time.sleep(0.5)  # Until the observer runs.
+        (existing / "second.jpg").write_bytes(jpeg("green"))
+        (existing / "stop.txt").write_text("only stops at the top")
+        wait_for("second.png")
+        (src / "new").mkdir()
+        (src / "new" / "third.jpg").write_bytes(jpeg("blue"))
+        wait_for("third.png")
+        (src / "stop.txt").write_text("stop")
+
+    # The real observer, since it decides which folders report events.
+    thread = threading.Thread(target=add_images)
+    thread.start()
+    result = run("-w", "-d", src, dst)
+    thread.join()
+
+    assert result.exit_code == 0
+    assert processed == [jpeg("red"), jpeg("green"), jpeg("blue")]
+    assert {path.name for path in dst.iterdir()} == {
+        "first.png",
+        "second.png",
+        "third.png",
+    }
+    assert (existing / "stop.txt").exists()
+    assert "input kept" not in result.output
 
 
 def test_watch_only_stops_on_exact_stop_file_name(tmp_path, processed, watch_events):
