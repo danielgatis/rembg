@@ -1,3 +1,4 @@
+import json
 import warnings
 
 import pytest
@@ -112,3 +113,36 @@ def test_no_warning_when_every_session_is_accelerated():
         session._warn_on_provider_fallback(
             active, [FakeInner(active), FakeInner(active)]
         )
+
+
+def test_warns_when_a_provider_with_options_fell_back():
+    """onnxruntime also takes (name, options) pairs; the warning names them."""
+    session = make_session(["CPUExecutionProvider"])
+
+    with pytest.warns(RuntimeWarning, match="^CUDAExecutionProvider was requested"):
+        session._warn_on_provider_fallback(
+            [("CUDAExecutionProvider", {"device_id": 1}), "CPUExecutionProvider"]
+        )
+
+
+def test_no_warning_when_cpu_was_asked_for_with_options():
+    session = make_session(["CPUExecutionProvider"])
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        session._warn_on_provider_fallback(
+            [("CPUExecutionProvider", {"arena_extend_strategy": "kSameAsRequested"})]
+        )
+
+
+def test_providers_from_json_extras_keep_their_options():
+    """JSON has no tuples, and onnxruntime rejects [name, options] lists."""
+    extras = json.loads(
+        '{"providers": [["CUDAExecutionProvider", {"device_id": 1}],'
+        ' "CPUExecutionProvider"]}'
+    )
+
+    assert BaseSession._select_providers(extras) == [
+        ("CUDAExecutionProvider", {"device_id": 1}),
+        "CPUExecutionProvider",
+    ]
