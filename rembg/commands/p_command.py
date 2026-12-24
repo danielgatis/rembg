@@ -294,7 +294,7 @@ def p_command(
 
                 if delete_input:
                     each_input.unlink()
-            elif delete_input:
+            elif delete_input and not each_output.samefile(each_input):
                 # The output was written by an earlier run or by another input
                 # with the same name (in another subfolder, or with another
                 # extension). This input was not processed, so keep it.
@@ -349,7 +349,7 @@ def p_command(
                 if not path.exists():
                     return
 
-                if path.name == "stop.txt":
+                if path.name == "stop.txt" and path.parent.samefile(input):
                     nonlocal should_watch
                     should_watch = False
                     path.unlink()
@@ -359,7 +359,8 @@ def p_command(
                     process(path)
 
         event_handler = EventHandler()
-        observer.schedule(event_handler, str(input), recursive=False)
+        # Recursive like the first batch, which includes subfolders.
+        observer.schedule(event_handler, str(input), recursive=True)
         observer.start()
 
         try:
