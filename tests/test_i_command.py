@@ -1,4 +1,6 @@
 import importlib
+import io
+import sys
 from unittest import mock
 
 import pytest
@@ -45,3 +47,14 @@ def test_failed_run_leaves_the_output_file_alone(photo, tmp_path):
         assert run(OSError("no internet"), photo, output).exit_code == 1
     assert earlier.read_bytes() == b"cutout of an earlier run"
     assert not new.exists()
+
+
+def test_omitted_output_with_redirected_stdin(photo, monkeypatch):
+    """As under `xargs` or in a `while read` loop on a terminal."""
+    stdout = io.TextIOWrapper(io.BytesIO())
+    stdout.isatty = lambda: True
+    monkeypatch.setattr(sys, "stdout", stdout)
+    with mock.patch.object(i_module, "new_session", return_value=KeepLeftHalf()):
+        i_module.i_command.main([str(photo)], standalone_mode=False)
+    assert stdout.buffer.getvalue() == b""
+    assert Image.open(photo.with_suffix(".out.png")).mode == "RGBA"
