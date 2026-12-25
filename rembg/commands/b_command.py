@@ -133,6 +133,16 @@ def b_command(
     if image_width < 1 or image_height < 1:
         raise click.BadParameter("image_width and image_height must be at least 1")
 
+    if output_specifier:
+        try:
+            output_specifier % 0
+        except (TypeError, ValueError):
+            raise click.BadParameter(
+                "output_specifier must contain exactly one printf-style "
+                "placeholder for the image index (e.g. 'output-%d.png'); "
+                "escape literal percent signs as '%%'"
+            )
+
     session = new_session(model, **kwargs)
     bytes_per_img = image_width * image_height * 3
 
