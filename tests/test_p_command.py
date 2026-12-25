@@ -137,6 +137,27 @@ def test_existing_output_is_skipped_quietly_without_delete_input(tmp_path, proce
     assert "input kept" not in result.output
 
 
+@pytest.mark.parametrize(
+    "names", [("a/photo.jpg", "b/photo.jpg"), ("photo.jpg", "photo.jpeg")]
+)
+def test_inputs_sharing_an_output_name_are_reported(tmp_path, processed, names):
+    """Both inputs map to out/photo.png, so one of them gets no cutout."""
+    src, dst = tmp_path / "in", tmp_path / "out"
+    for name, color in zip(names, ("red", "blue")):
+        (src / name).parent.mkdir(parents=True, exist_ok=True)
+        (src / name).write_bytes(jpeg(color))
+
+    result = run(src, dst)
+
+    assert result.exit_code == 0
+    assert len(processed) == 1
+    assert result.output.count("skipped: ") == 1
+    assert "was already made from" in result.output
+
+    # On a rerun the output is from an earlier run, which stays quiet.
+    assert "skipped: " not in run(src, dst).output
+
+
 def test_watch_ignores_events_from_reading_a_kept_input(
     tmp_path, processed, watch_events
 ):
