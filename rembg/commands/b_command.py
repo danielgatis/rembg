@@ -135,7 +135,7 @@ def b_command(
 
     if output_specifier:
         try:
-            os.path.expanduser(output_specifier) % 0
+            output_specifier % 0
         except (TypeError, ValueError):
             raise click.BadParameter(
                 "output_specifier must contain exactly one printf-style "
