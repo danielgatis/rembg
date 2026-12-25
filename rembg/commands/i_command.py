@@ -115,6 +115,9 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
     Returns:
         None
     """
+    if input is None:
+        raise click.UsageError("Missing argument 'INPUT'.")
+
     if extras:
         try:
             kwargs.update(json.loads(extras))
