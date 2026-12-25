@@ -93,3 +93,25 @@ def test_b_command_rejects_sizes_below_one(monkeypatch, size):
 
     assert result.exit_code == 2
     assert "must be at least 1" in result.output
+
+
+@pytest.mark.parametrize(
+    "output_specifier",
+    ["frame.png", "frame-%d-%d.png", "frame-%%d.png", "frame-%"],
+)
+def test_b_command_rejects_invalid_output_specifier_before_session(
+    monkeypatch, output_specifier
+):
+    def fail(*args, **kwargs):
+        raise AssertionError("the model must not be loaded")
+
+    monkeypatch.setattr(b_module, "new_session", fail)
+
+    result = CliRunner().invoke(
+        b_module.b_command,
+        ["2", "2", "-o", output_specifier],
+        input=bytes(12),
+    )
+
+    assert result.exit_code == 2
+    assert "output_specifier must contain exactly one" in result.output
