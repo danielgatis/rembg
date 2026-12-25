@@ -35,10 +35,7 @@ class BriaRmBgSession(BaseSession):
 
         pred = ort_outs[0][:, 0, :, :]
 
-        ma = np.max(pred)
-        mi = np.min(pred)
-
-        pred = (pred - mi) / (ma - mi)
+        pred = self.stretch_probabilities(pred)
         pred = np.squeeze(pred)
 
         mask = Image.fromarray((pred * 255).astype("uint8"), mode="L")
