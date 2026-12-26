@@ -1,4 +1,5 @@
 from io import BytesIO
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -29,6 +30,29 @@ def test_force_return_bytes_changes_output_without_changing_input(as_array):
         assert cutout.getpixel((0, 0)) == (0, 0, 0, 0)
         assert cutout.getpixel((3, 0)) == (40, 130, 220, 255)
         np.testing.assert_array_equal(np.asarray(cutout), np.asarray(default_result))
+
+
+def test_force_return_bytes_keeps_mask_values_with_background_color():
+    image = Image.new("RGB", (2, 2), (40, 130, 220))
+    values = bytes([0, 64, 192, 255])
+    session = SimpleNamespace(
+        predict=lambda img, *args, **kwargs: [Image.frombytes("L", img.size, values)]
+    )
+
+    result = remove(
+        image,
+        session=session,
+        only_mask=True,
+        bgcolor=(10, 20, 30, 255),
+        force_return_bytes=True,
+    )
+
+    assert isinstance(result, bytes)
+    with Image.open(BytesIO(result)) as mask:
+        assert mask.format == "PNG"
+        assert mask.mode == "L"
+        assert mask.size == image.size
+        assert mask.tobytes() == values
 
 
 @pytest.mark.parametrize(
