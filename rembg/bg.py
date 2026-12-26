@@ -270,11 +270,11 @@ def download_models(models: tuple[str, ...]) -> None:
     """
     Download models for image processing.
     """
-    if len(models) == 0:
+    if not models:
         print("No models specified, downloading all models")
-        models = tuple(sessions_names_downloadable)
 
-    for model in models:
+    failed = False
+    for model in models or sessions_names_downloadable:
         session = sessions.get(model)
         if session is None:
             print(f"Error: no model found: {model}")
@@ -287,6 +287,12 @@ def download_models(models: tuple[str, ...]) -> None:
                 session.download_models()
             except Exception as e:
                 print(f"Error downloading model: {e}")
+                failed = True
+
+    # Downloading all models is best effort. Some require a custom model path
+    # or optional dependencies, but an explicitly requested model must succeed.
+    if models and failed:
+        sys.exit(1)
 
 
 def remove(
