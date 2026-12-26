@@ -40,3 +40,16 @@ def test_refined_cutouts_keep_input_transparency(option, monkeypatch):
     alpha = np.asarray(result)[:, :, 3]
     assert alpha[16, 4] == 0
     assert alpha[16, 5] == 255
+
+
+def test_zero_erosion_keeps_a_hard_mask_edge():
+    img = Image.new("RGB", (32, 32), (60, 60, 60))
+    img.paste((215, 215, 215), (0, 0, 15, 32))
+    session = HalfMaskSession()
+
+    with np.errstate(invalid="raise", divide="raise"):
+        result = remove(
+            img, session=session, alpha_matting=True, alpha_matting_erode_size=0
+        )
+
+    np.testing.assert_array_equal(result.getchannel("A"), session.predict(img)[0])

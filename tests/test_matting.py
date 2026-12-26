@@ -75,3 +75,11 @@ def test_larger_erode_size_widens_the_unknown_band():
 def test_trimap_accepts_a_non_grayscale_mask():
     mask = _mask_with_soft_edge().convert("RGB")
     assert set(np.unique(np.asarray(trimap_from_mask(mask)))) <= {0, 128, 255}
+
+
+def test_zero_erosion_only_marks_values_between_the_thresholds_unknown():
+    mask = Image.fromarray(np.array([[0, 9, 10, 128, 240, 241, 255]], dtype=np.uint8))
+
+    trimap = trimap_from_mask(mask, erode_size=0)
+
+    assert np.asarray(trimap).tolist() == [[0, 0, 128, 128, 128, 255, 255]]
