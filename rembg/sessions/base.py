@@ -131,12 +131,13 @@ class BaseSession:
 
         A map that is close to 0 everywhere means that the model found no
         subject. It is returned as it is: stretching it would turn noise into
-        an opaque mask.
+        an opaque mask. Negative values are not probabilities (a custom model
+        may return logits), so such a map is always stretched.
         """
         ma = np.max(pred)
         mi = np.min(pred)
 
-        if ma < MIN_SUBJECT_PROBABILITY:
+        if mi >= 0 and ma < MIN_SUBJECT_PROBABILITY:
             return pred
 
         return (pred - mi) / (ma - mi)

@@ -5,18 +5,34 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from rembg.sessions.ben_custom import BenCustomSession
 from rembg.sessions.birefnet_general import BiRefNetSessionGeneral
 from rembg.sessions.bria_rmbg import BriaRmBgSession
+from rembg.sessions.dis_anime import DisSession as DisAnimeSession
+from rembg.sessions.dis_custom import DisCustomSession
 from rembg.sessions.dis_general_use import DisSession
+from rembg.sessions.silueta import SiluetaSession
 from rembg.sessions.u2net import U2netSession
+from rembg.sessions.u2net_custom import U2netCustomSession
 from rembg.sessions.u2net_human_seg import U2netHumanSegSession
+from rembg.sessions.u2netp import U2netpSession
+
+CUSTOM_SESSIONS = [
+    BenCustomSession,
+    DisCustomSession,
+    U2netCustomSession,
+]
 
 SESSIONS = [
     BiRefNetSessionGeneral,
     BriaRmBgSession,
+    DisAnimeSession,
     DisSession,
+    SiluetaSession,
     U2netHumanSegSession,
     U2netSession,
+    U2netpSession,
+    *CUSTOM_SESSIONS,
 ]
 
 
@@ -58,3 +74,10 @@ def test_faint_subject_still_uses_the_full_range(session_class):
 
     assert mask.min() == 0
     assert mask.max() >= 254
+
+
+@pytest.mark.parametrize("session_class", CUSTOM_SESSIONS)
+def test_custom_model_logits_are_still_stretched(session_class):
+    mask = predict(session_class, [[-8.0, 0.05], [-8.0, -8.0]])
+
+    assert mask.tolist() == [[0, 255], [0, 0]]
