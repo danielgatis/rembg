@@ -97,8 +97,11 @@ def alpha_matting_cutout(
             (erode_structure_size, erode_structure_size), dtype=np.uint8
         )
 
-    is_foreground = binary_erosion(is_foreground, structure=structure)
-    is_background = binary_erosion(is_background, structure=structure, border_value=1)
+    if erode_structure_size != 0:
+        is_foreground = binary_erosion(is_foreground, structure=structure)
+        is_background = binary_erosion(
+            is_background, structure=structure, border_value=1
+        )
 
     trimap = np.full(mask_array.shape, dtype=np.uint8, fill_value=128)
     trimap[is_foreground] = 255
@@ -107,7 +110,10 @@ def alpha_matting_cutout(
     img_normalized = img_array / 255.0
     trimap_normalized = trimap / 255.0
 
-    alpha = estimate_alpha_cf(img_normalized, trimap_normalized)
+    if erode_structure_size == 0 and not np.any(trimap == 128):
+        alpha = trimap_normalized
+    else:
+        alpha = estimate_alpha_cf(img_normalized, trimap_normalized)
     foreground = estimate_foreground_ml(img_normalized, alpha)
     cutout = stack_images(foreground, alpha)
 
@@ -316,7 +322,7 @@ def remove(
         alpha_matting (bool, optional): Flag indicating whether to use alpha matting. Defaults to False.
         alpha_matting_foreground_threshold (int, optional): Foreground threshold for alpha matting. Defaults to 240.
         alpha_matting_background_threshold (int, optional): Background threshold for alpha matting. Defaults to 10.
-        alpha_matting_erode_size (int, optional): Erosion size for alpha matting. Defaults to 10.
+        alpha_matting_erode_size (int, optional): Erosion size for alpha matting and ViTMatte. Set to 0 to skip erosion. Defaults to 10.
         session (Optional[BaseSession], optional): A session object for the 'bria-rmbg' model. Defaults to None.
         only_mask (bool, optional): Flag indicating whether to return only the binary masks. Defaults to False.
         post_process_mask (bool, optional): Flag indicating whether to post-process the masks. Defaults to False.

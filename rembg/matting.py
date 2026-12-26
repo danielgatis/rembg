@@ -137,7 +137,7 @@ def trimap_from_mask(
 
     255 is definite foreground, 0 definite background, and 128 the unknown band
     the network is asked to resolve. Both certain regions are eroded so the band
-    covers the whole soft edge; anything left inside it is what gets refined.
+    covers the whole soft edge. Set erode_size to 0 to use the thresholds alone.
     """
     mask_array = np.asarray(mask.convert("L"))
 
@@ -148,8 +148,11 @@ def trimap_from_mask(
     if erode_size > 0:
         structure = np.ones((erode_size, erode_size), dtype=np.uint8)
 
-    is_foreground = binary_erosion(is_foreground, structure=structure)
-    is_background = binary_erosion(is_background, structure=structure, border_value=1)
+    if erode_size != 0:
+        is_foreground = binary_erosion(is_foreground, structure=structure)
+        is_background = binary_erosion(
+            is_background, structure=structure, border_value=1
+        )
 
     trimap = np.full(mask_array.shape, dtype=np.uint8, fill_value=128)
     trimap[is_foreground] = 255
