@@ -96,7 +96,7 @@ from ..sessions import sessions_names
 )
 @click.argument(
     "output",
-    default=(None if sys.stdin.isatty() else "-"),
+    default=None,
     type=click.File("wb", lazy=True),
 )
 def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
