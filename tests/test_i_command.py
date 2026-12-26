@@ -29,6 +29,15 @@ def run(session, *args):
         return CliRunner().invoke(i_module.i_command, [str(arg) for arg in args])
 
 
+def test_missing_input_in_a_terminal(monkeypatch):
+    # On a terminal, INPUT has no "-" default.
+    param = next(p for p in i_module.i_command.params if p.name == "input")
+    monkeypatch.setattr(param, "default", None)
+    result = CliRunner().invoke(i_module.i_command, [])
+    assert result.exit_code == 2, result.exception
+    assert "Missing argument 'INPUT'" in result.output
+
+
 def test_output_can_be_the_input_file(photo):
     result = run(lambda *args, **kwargs: KeepLeftHalf(), photo, photo)
     assert result.exit_code == 0, result.exception
