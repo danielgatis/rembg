@@ -3,7 +3,7 @@ import pathlib
 import sys
 import threading
 import time
-from typing import List, Union, cast
+from typing import Dict, List, Union, cast
 
 import click
 from PIL import Image, UnidentifiedImageError
@@ -270,6 +270,8 @@ def p_command(
             raise click.BadParameter("extras must be a valid JSON string")
 
     session = new_session(model, **kwargs)
+    # Which input each output of this run was made from.
+    sources: Dict[pathlib.Path, pathlib.Path] = {}
 
     def process(each_input: pathlib.Path) -> None:
         try:
@@ -286,6 +288,7 @@ def p_command(
                         remove(each_input.read_bytes(), session=session, **kwargs),
                     )
                 )
+                sources[each_output] = each_input
 
                 if watch:
                     print(
@@ -294,13 +297,22 @@ def p_command(
 
                 if delete_input:
                     each_input.unlink()
-            elif delete_input and not each_output.samefile(each_input):
+            elif each_output.samefile(each_input):
+                return
+            elif delete_input:
                 # The output was written by an earlier run or by another input
                 # with the same name (in another subfolder, or with another
                 # extension). This input was not processed, so keep it.
                 print(
                     f"skipped: {each_input.absolute()} -> {each_output.absolute()} "
                     "already exists, input kept"
+                )
+            elif sources.get(each_output, each_input) != each_input:
+                # Outputs are not sorted into subfolders, so inputs with the
+                # same name share one output and only the first gets a cutout.
+                print(
+                    f"skipped: {each_input.absolute()} -> {each_output.absolute()} "
+                    f"was already made from {sources[each_output].absolute()}"
                 )
 
         except Exception as e:
