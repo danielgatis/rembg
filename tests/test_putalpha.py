@@ -79,6 +79,17 @@ def test_putalpha_handles_non_rgb_input(mode, bgcolor):
     assert np.asarray(cutout)[:, :, 3].tolist() == [[255] * 4 + [0] * 4] * 4
 
 
+@pytest.mark.parametrize("bgcolor", [None, (0, 0, 0, 0)])
+def test_putalpha_keeps_colors_without_a_background(bgcolor):
+    """The command line passes (0, 0, 0, 0) when there is no --bgcolor."""
+    img = Image.new("RGB", (8, 4), (200, 100, 50))
+
+    out = remove(img, session=HalfMaskSession(), putalpha=True, bgcolor=bgcolor)
+
+    assert out.getpixel((0, 0)) == (200, 100, 50, 255)
+    assert out.getpixel((7, 0)) == (200, 100, 50, 0)
+
+
 def test_putalpha_handles_16_bit_grayscale_input():
     img = Image.fromarray(np.full((4, 8), 40000, dtype=np.uint16))
     data = io.BytesIO()
