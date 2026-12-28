@@ -129,13 +129,19 @@ def naive_cutout(img: PILImage, mask: PILImage) -> PILImage:
 
     This function takes a PIL image `img` and a PIL image `mask` as input.
     It uses the mask to create a new image where the pixels from `img` are
-    cut out based on the mask.
+    cut out based on the mask. Partially transparent pixels keep their original
+    color, fully transparent ones are set to 0.
 
     The function returns a PIL image representing the cutout of the original
     image using the mask.
     """
     empty = Image.new("RGBA", (img.size), 0)
-    cutout = Image.composite(img, empty, mask)
+    # The alpha of this composite is right, including for transparent inputs, but
+    # its colors are blended with the black of the empty image. Take the colors
+    # from a second composite with a binary mask, which copies them unchanged.
+    alpha = Image.composite(img, empty, mask).getchannel("A")
+    cutout = Image.composite(img, empty, alpha.point([0] + [255] * 255))
+    cutout.putalpha(alpha)
     return cutout
 
 
