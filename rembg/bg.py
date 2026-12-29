@@ -460,7 +460,10 @@ def remove(
     if len(cutouts) > 0:
         cutout = get_concat_v_multi(cutouts)
 
-    if bgcolor is not None and not only_mask:
+    # The command line passes transparent black when no background is given. On a
+    # putalpha cutout that would erase the colors it keeps under the mask.
+    keep_colors = putalpha and bgcolor is not None and not any(bgcolor)
+    if bgcolor is not None and not only_mask and not keep_colors:
         cutout = apply_background_color(cutout, bgcolor)
 
     # Keep the color profile: without it, viewers read the pixels of a Display P3
