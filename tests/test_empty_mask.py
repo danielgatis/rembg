@@ -68,6 +68,23 @@ def test_mask_stays_empty_when_the_prediction_is_constant(session_class):
     assert mask.max() == 0
 
 
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("session_class", SESSIONS)
+def test_constant_foreground_keeps_its_probability(session_class):
+    mask = predict(session_class, np.full((2, 2), 0.75))
+
+    assert np.all(mask == 191)
+
+
+@pytest.mark.filterwarnings("error::RuntimeWarning")
+@pytest.mark.parametrize("session_class", CUSTOM_SESSIONS)
+@pytest.mark.parametrize("value, expected", [(-8.0, 0), (8.0, 255)])
+def test_constant_custom_output_stays_in_mask_range(session_class, value, expected):
+    mask = predict(session_class, np.full((2, 2), value))
+
+    assert np.all(mask == expected)
+
+
 @pytest.mark.parametrize("session_class", SESSIONS)
 def test_faint_subject_still_uses_the_full_range(session_class):
     mask = predict(session_class, [[0.01, 0.3], [0.2, 0.01]])
