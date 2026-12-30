@@ -650,6 +650,8 @@ uv run --no-sync pytest
 
 `--no-sync` keeps the extras installed. The full test suite downloads several GB of models.
 
+After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
+
 ## Support
 
 If you find this project useful, consider buying me a coffee (or a beer):

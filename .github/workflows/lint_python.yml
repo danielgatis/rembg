@@ -18,7 +18,7 @@ jobs:
             - name: Install uv
               uses: astral-sh/setup-uv@v10.4.2
             - name: Install dependencies
-              run: uv sync --extra cpu --extra cli
+              run: uv sync --locked --extra cpu --extra cli
             - run: uv run --no-sync mypy --ignore-missing-imports ./rembg
             - run: uv run --no-sync bandit --recursive --skip B101,B104,B310,B311,B303,B110 --exclude ./rembg/_version.py ./rembg
             - run: uv run --no-sync black --force-exclude rembg/_version.py --check --diff ./rembg

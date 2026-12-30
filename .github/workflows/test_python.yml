@@ -22,7 +22,7 @@ jobs:
             - name: Install uv
               uses: astral-sh/setup-uv@v10.4.2
             - name: Install dependencies
-              run: uv sync --extra cpu --extra cli --extra fp16
+              run: uv sync --locked --extra cpu --extra cli --extra fp16
             - name: Cache models
               uses: actions/cache@v5
               with:
