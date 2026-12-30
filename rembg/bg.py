@@ -394,6 +394,11 @@ def remove(
         img.mode == "I" and source_format == "PPM"
     ):
         img = Image.fromarray((np.asarray(img) >> 8).astype(np.uint8))
+        # Match the PNG tRNS value at full precision because distinct gray
+        # levels can share the same high byte.
+        transparent = original.info.get("transparency")
+        if transparent is not None:
+            img.putalpha(Image.fromarray(np.asarray(original) != transparent))
     elif img.mode == "La":
         # Pillow cannot convert premultiplied grayscale directly to the RGB
         # input used by the session or the RGBA output used by the cutout.

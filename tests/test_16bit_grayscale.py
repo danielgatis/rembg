@@ -61,6 +61,21 @@ def test_16bit_png_keeps_its_tones(options):
     assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES
 
 
+@pytest.mark.parametrize(
+    "transparent, expected", [(0, [0, 255, 255, 255]), (32769, [255, 255, 255, 0])]
+)
+def test_16bit_png_matches_transparency_before_scaling(transparent, expected):
+    # Each pair shares its high byte, but only the exact tRNS value is transparent.
+    samples = np.array([[0, 1, 32768, 32769]], dtype=np.uint16)
+    data = io.BytesIO()
+    Image.fromarray(samples).save(data, "PNG", transparency=transparent)
+
+    out = remove(data.getvalue(), session=RecordingSession())
+
+    with Image.open(io.BytesIO(out)) as cutout:
+        assert np.asarray(cutout.getchannel("A"))[0].tolist() == expected
+
+
 def _gray16_pgm(maxval=65535, samples=SAMPLES):
     header = f"P5 {samples.shape[1]} {samples.shape[0]} {maxval}\n".encode()
     return header + samples.astype(">u2").tobytes()
