@@ -82,6 +82,22 @@ def test_b_command_writes_frames_to_stdout(monkeypatch):
     assert np.asarray(images[1])[0, 0].tolist() == [255, 0, 0, 255]
 
 
+@pytest.mark.parametrize("complete_frames", [0, 1])
+def test_b_command_reports_incomplete_frame(monkeypatch, complete_frames):
+    monkeypatch.setattr(b_module, "new_session", lambda *a, **k: HalfMaskSession())
+    runner = CliRunner()
+    frames = bytes(12 * complete_frames)
+
+    complete = runner.invoke(b_module.b_command, ["2", "2"], input=frames)
+    result = runner.invoke(b_module.b_command, ["2", "2"], input=frames + bytes(11))
+
+    assert complete.exit_code == 0
+    assert result.exit_code == 1
+    assert f"Incomplete frame {complete_frames}" in result.stderr
+    assert "expected 12 bytes, got 11" in result.stderr
+    assert result.stdout_bytes == complete.stdout_bytes
+
+
 @pytest.mark.parametrize("size", [["0", "2"], ["4", "0"], ["--", "-2", "2"]])
 def test_b_command_rejects_sizes_below_one(monkeypatch, size):
     def fail(*args, **kwargs):
