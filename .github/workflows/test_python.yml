@@ -24,7 +24,7 @@ jobs:
             - name: Install dependencies
               run: uv sync --locked --extra cpu --extra cli --extra fp16
             - name: Cache models
-              uses: actions/cache@v5
+              uses: actions/cache@v6
               with:
                   path: ${{ env.REMBG_HOME }}
                   key: rembg-models-${{ hashFiles('tests/test_remove.py') }}
