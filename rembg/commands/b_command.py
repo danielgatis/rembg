@@ -106,7 +106,7 @@ def b_command(
     image_width: int,
     image_height: int,
     output_specifier: str,
-    **kwargs
+    **kwargs,
 ) -> None:
     """
     Command-line interface for processing images by removing the background using a specified model and generating a mask.
@@ -167,8 +167,12 @@ def b_command(
     idx = 0
     while True:
         img_bytes = stdin.read(bytes_per_img)
-        if len(img_bytes) < bytes_per_img:
+        if not img_bytes:
             break
+        if len(img_bytes) < bytes_per_img:
+            raise click.ClickException(
+                f"Incomplete frame {idx}: expected {bytes_per_img} bytes, got {len(img_bytes)}"
+            )
 
         img = PIL.Image.frombytes("RGB", (image_width, image_height), img_bytes)
         output = cast(PIL.Image.Image, remove(img, session=session, **kwargs))
