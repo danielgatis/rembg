@@ -272,6 +272,7 @@ def p_command(
     session = new_session(model, **kwargs)
     # Which input each output of this run was made from.
     sources: Dict[pathlib.Path, pathlib.Path] = {}
+    failed: List[pathlib.Path] = []
 
     def process(each_input: pathlib.Path) -> None:
         try:
@@ -316,7 +317,8 @@ def p_command(
                 )
 
         except Exception as e:
-            print(e)
+            failed.append(each_input)
+            print(f"failed: {each_input.absolute()}: {e!r}")
 
     inputs = list(input.glob("**/*"))
 
@@ -328,6 +330,10 @@ def p_command(
     for each_input in inputs_tqdm:
         if not each_input.is_dir():
             process(each_input)
+
+    # A watch has no end result: a file still being copied fails at first.
+    if failed and not watch:
+        sys.exit(1)
 
     if watch:
         should_watch = True

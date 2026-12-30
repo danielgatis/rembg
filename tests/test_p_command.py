@@ -44,6 +44,21 @@ def processed(monkeypatch):
 
 
 @pytest.fixture
+def broken_image(monkeypatch, processed):
+    """Make the stub fail on one input, like a truncated photo does."""
+    data = jpeg("black")
+    stub = p_module.remove
+
+    def fake_remove(content, *args, **kwargs):
+        if content == data:
+            raise OSError("image file is truncated")
+        return stub(content, *args, **kwargs)
+
+    monkeypatch.setattr(p_module, "remove", fake_remove)
+    return data
+
+
+@pytest.fixture
 def watch_events(monkeypatch):
     """Stand in for watchdog's Observer: once the watch starts, deliver these
     events to the handler, then stop the watch with stop.txt."""
@@ -135,6 +150,39 @@ def test_existing_output_is_skipped_quietly_without_delete_input(tmp_path, proce
     assert processed == []
     assert (src / "photo.jpg").exists()
     assert "input kept" not in result.output
+
+
+def test_failed_image_is_named_and_sets_the_exit_status(
+    tmp_path, processed, broken_image
+):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(jpeg("red"))
+    (src / "broken.jpg").write_bytes(broken_image)
+    (src / "z.jpg").write_bytes(jpeg("blue"))
+
+    result = run("-d", src, dst)
+
+    assert result.exit_code == 1
+    assert f"failed: {src / 'broken.jpg'}" in result.output
+    assert "image file is truncated" in result.output
+    # The other images are still processed, and the failed input is kept.
+    assert sorted(path.name for path in dst.iterdir()) == ["a.png", "z.png"]
+    assert [path.name for path in src.iterdir()] == ["broken.jpg"]
+
+
+def test_watch_names_failed_image_and_keeps_running(
+    tmp_path, processed, broken_image, watch_events
+):
+    """A file still being copied fails first, so it must not end the watch."""
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "broken.jpg").write_bytes(broken_image)
+
+    result = run("-w", src, dst)
+
+    assert result.exit_code == 0
+    assert f"failed: {src / 'broken.jpg'}" in result.output
 
 
 @pytest.mark.parametrize(
