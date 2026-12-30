@@ -633,6 +633,25 @@ Paths passed as `model_path` must sit inside `~/.rembg` or the legacy `~/.u2net`
 
 This library depends on [onnxruntime](https://pypi.org/project/onnxruntime). Python version support is determined by onnxruntime's compatibility.
 
+## Development
+
+The project uses [uv](https://docs.astral.sh/uv/). To set up an environment with the CPU backend, the CLI and the development tools:
+
+```bash
+uv sync --extra cpu --extra cli --extra fp16
+```
+
+Then prefix commands with `uv run --no-sync`:
+
+```bash
+uv run --no-sync rembg --help
+uv run --no-sync pytest
+```
+
+`--no-sync` keeps the extras installed. The full test suite downloads several GB of models.
+
+After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
+
 ## Support
 
 If you find this project useful, consider buying me a coffee (or a beer):

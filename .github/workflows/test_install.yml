@@ -1,0 +1,29 @@
+name: Test install
+
+# Installs the published package like a new user, without uv.lock. A release of
+# a dependency can break this while the locked versions in CI still work.
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+    test_install:
+        runs-on: ubuntu-latest
+        strategy:
+            fail-fast: false
+            matrix:
+                installer: ["uv pip", ".venv/bin/python -m pip"]
+                python-version: ["3.12", "3.14"]
+        steps:
+            - name: Install uv
+              uses: astral-sh/setup-uv@v10.4.2
+              with:
+                  enable-cache: false
+            - run: uv venv --seed --python ${{ matrix.python-version }}
+            - run: ${{ matrix.installer }} install "rembg[cpu,cli]"
+            - run: .venv/bin/python -c "import rembg"
+            - run: .venv/bin/rembg --version

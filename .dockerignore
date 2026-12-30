@@ -1,7 +1,6 @@
 *
 !rembg
 !pyproject.toml
-!poetry.lock
 !README.md
 !.git
 .env

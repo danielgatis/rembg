@@ -1,15 +1,15 @@
 param([switch]$CpuOnly)
 
-# Install Poetry if not already installed
-if (-not (Get-Command poetry -ErrorAction SilentlyContinue)) {
-    pip install poetry
+# Install uv if not already installed
+if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
+    pip install uv
 }
 
 # Build CPU version
 Write-Host "Building CPU version..." -ForegroundColor Cyan
-poetry install --extras "cli cpu"
-poetry run pip install pyinstaller
-poetry run pyinstaller rembg.spec
+uv sync --extra cli --extra cpu
+uv pip install pyinstaller
+uv run --no-sync pyinstaller rembg.spec
 Rename-Item -Path "dist/rembg" -NewName "rembg-cpu"
 
 # Build GPU version
@@ -19,9 +19,9 @@ if ($CpuOnly) {
     exit 0
 }
 Write-Host "Building GPU version..." -ForegroundColor Cyan
-poetry install --extras "cli gpu"
-poetry run pip install pyinstaller
-poetry run pyinstaller rembg.spec --noconfirm
+uv sync --extra cli --extra gpu
+uv pip install pyinstaller
+uv run --no-sync pyinstaller rembg.spec --noconfirm
 Rename-Item -Path "dist/rembg" -NewName "rembg-gpu"
 
 Write-Host "Build complete!" -ForegroundColor Green

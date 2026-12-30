@@ -1,15 +1,14 @@
-[tool.poetry]
+[project]
 name = "rembg"
-version = "0.0.0"  # Managed by poetry-dynamic-versioning
+dynamic = ["version"]  # From the git tag, see [tool.uv-dynamic-versioning]
 description = "Remove image background"
-authors = ["Daniel Gatis <danielgatis@gmail.com>"]
-license = "MIT"
 readme = "README.md"
-homepage = "https://github.com/danielgatis/rembg"
-repository = "https://github.com/danielgatis/rembg"
+requires-python = ">=3.12,<4.0"
+license = "MIT"
+license-files = ["LICENSE.txt"]
+authors = [{name = "Daniel Gatis", email = "danielgatis@gmail.com"}]
 keywords = ["remove", "background", "u2net"]
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Topic :: Scientific/Engineering",
     "Topic :: Scientific/Engineering :: Mathematics",
     "Topic :: Scientific/Engineering :: Artificial Intelligence",
@@ -22,92 +21,92 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
 ]
-packages = [{include = "rembg"}]
+dependencies = [
+    # CA bundle for model downloads (rembg/download.py).
+    "certifi>=2026.11.20",
+    "fastjsonschema>=2.22.3,<3.0.0",
+    # Not imported directly, but pymatting needs it. 0.67.0 is the first release that
+    # supports NumPy 2.5. Without a floor, uv pairs NumPy 2.6 with numba 0.63.0b1, the
+    # only build that sets no NumPy upper bound, and "import rembg" fails.
+    "numba>=0.67.0",
+    "numpy>=2.5.5,<3.0.0",
+    # 13.0.0 fixes many decoder CVEs; gradio allows pillow 13 from 6.32.0.
+    "pillow>=13.0.0,<14.0.0",
+    "pymatting>=1.1.16,<2.0.0",
+    "scipy>=1.18.1,<2.0.0",
+    "tqdm>=4.70.1,<5.0.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-# CA bundle for model downloads (rembg/download.py).
-certifi = ">=2026.11.20"
-fastjsonschema = "^2.22.3"
-# Not imported directly, but pymatting needs it. 0.67.0 is the first release that
-# supports NumPy 2.5. Without a floor, uv pairs NumPy 2.6 with numba 0.63.0b1, the
-# only build that sets no NumPy upper bound, and "import rembg" fails.
-numba = ">=0.67.0"
-numpy = "^2.5.5"
-# 13.0.0 fixes many decoder CVEs; gradio allows pillow 13 from 6.32.0.
-pillow = ">=13.0.0,<14.0.0"
-pymatting = "^1.1.16"
-scipy = "^1.18.1"
-tqdm = "^4.70.1"
+[project.urls]
+Homepage = "https://github.com/danielgatis/rembg"
+Repository = "https://github.com/danielgatis/rembg"
 
-# CPU backend (optional)
-# Floor kept low on purpose: onnxruntime 1.24+ has no Intel macOS wheels and
-# 1.32 needs macOS 14, so older Macs still resolve to a release that installs.
-onnxruntime = {version = "^1.23.2", optional = true}
-
-# GPU backend (optional) - only available on Linux/Windows, not on macOS
-onnxruntime-gpu = {version = "^1.23.2", optional = true, markers = "sys_platform != 'darwin'"}
-
-# ROCm backend (optional) - only available on Linux (latest is 1.22.x)
-onnxruntime-rocm = {version = "^1.22.2", optional = true, markers = "sys_platform == 'linux'"}
-
-# float16 conversion for birefnet-general-fp16 (optional)
-onnx = {version = "^1.23.2", optional = true}
-onnxconverter-common = {version = "^1.16.0", optional = true}
-
-# CLI dependencies (optional)
-aiohttp = {version = "^3.14.5", optional = true}
-click = {version = "^8.5.1", optional = true}
-fastapi = {version = ">=0.168.1,<1.0.0", optional = true}
-gradio = {version = "^6.33.1", optional = true}
-python-multipart = {version = ">=0.0.34,<0.1.0", optional = true}
-# Not imported directly, but it parses every request; pinned to a fixed release.
-starlette = {version = ">=1.10.0,<2.0.0", optional = true}
-uvicorn = {version = ">=0.57.0,<1.0.0", optional = true}
-watchdog = {version = "^7.1.1", optional = true}
-
-# HEIC/HEIF/AVIF support (optional)
-pillow-heif = {version = ">=0.18.0", optional = true}
-
-# Dev dependencies (optional, for pip install .[dev])
-bandit = {version = "^1.9.4", optional = true}
-black = {version = "^26.12.0", optional = true}
-flake8 = {version = "^7.5.0", optional = true}
-imagehash = {version = "^5.0.3", optional = true}
-isort = {version = "^9.0.2", optional = true}
-mypy = {version = "^2.4.1", optional = true}
-pytest = {version = "^9.2.0", optional = true}
-
-[tool.poetry.group.dev.dependencies]
-bandit = "^1.9.4"
-black = "^26.12.0"
-flake8 = "^7.5.0"
-imagehash = "^5.0.3"
-isort = "^9.0.2"
-mypy = "^2.4.1"
-pytest = "^9.2.0"
-
-[tool.poetry.extras]
-cpu = ["onnxruntime"]
-gpu = ["onnxruntime-gpu"]
-rocm = ["onnxruntime-rocm"]
-fp16 = ["onnx", "onnxconverter-common"]
-cli = ["aiohttp", "click", "fastapi", "gradio", "python-multipart", "starlette", "uvicorn", "watchdog"]
-heif = ["pillow-heif"]
-dev = ["bandit", "black", "flake8", "imagehash", "isort", "mypy", "pytest"]
-
-[tool.poetry.scripts]
+[project.scripts]
 rembg = "rembg.cli:main"
 
-[build-system]
-requires = ["poetry-core>=1.0.0", "poetry-dynamic-versioning>=1.0.0,<2.0.0"]
-build-backend = "poetry_dynamic_versioning.backend"
+[project.optional-dependencies]
+# CPU backend
+# Floor kept low on purpose: onnxruntime 1.24+ has no Intel macOS wheels and
+# 1.32 needs macOS 14, so older Macs still resolve to a release that installs.
+cpu = ["onnxruntime>=1.23.2,<2.0.0"]
+# GPU backend - only available on Linux/Windows, not on macOS
+gpu = ["onnxruntime-gpu>=1.23.2,<2.0.0; sys_platform != 'darwin'"]
+# ROCm backend - only available on Linux (latest is 1.22.x)
+rocm = ["onnxruntime-rocm>=1.22.2,<2.0.0; sys_platform == 'linux'"]
+# float16 conversion for birefnet-general-fp16
+fp16 = [
+    "onnx>=1.23.2,<2.0.0",
+    "onnxconverter-common>=1.16.0,<2.0.0",
+]
+cli = [
+    "aiohttp>=3.14.5,<4.0.0",
+    "click>=8.5.1,<9.0.0",
+    "fastapi>=0.168.1,<1.0.0",
+    "gradio>=6.33.1,<7.0.0",
+    "python-multipart>=0.0.34,<0.1.0",
+    # Not imported directly, but it parses every request; pinned to a fixed release.
+    "starlette>=1.10.0,<2.0.0",
+    "uvicorn>=0.57.0,<1.0.0",
+    "watchdog>=7.1.1,<8.0.0",
+]
+# HEIC/HEIF/AVIF support
+heif = ["pillow-heif>=0.18.0"]
+# For pip install .[dev]; keep in step with the dev group below.
+dev = [
+    "bandit>=1.9.4,<2.0.0",
+    "black>=26.12.0,<27.0.0",
+    "flake8>=7.5.0,<8.0.0",
+    "imagehash>=5.0.3,<6.0.0",
+    "isort>=9.0.2,<10.0.0",
+    "mypy>=2.4.1,<3.0.0",
+    "pytest>=9.2.0,<10.0.0",
+]
 
-[tool.poetry-dynamic-versioning]
-enable = true
+[dependency-groups]
+dev = [
+    "bandit>=1.9.4,<2.0.0",
+    "black>=26.12.0,<27.0.0",
+    "flake8>=7.5.0,<8.0.0",
+    "imagehash>=5.0.3,<6.0.0",
+    "isort>=9.0.2,<10.0.0",
+    "mypy>=2.4.1,<3.0.0",
+    "pytest>=9.2.0,<10.0.0",
+]
+
+[build-system]
+requires = ["hatchling>=1.28,<2.0", "uv-dynamic-versioning>=0.14.1,<1.0.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+source = "uv-dynamic-versioning"
+
+[tool.uv-dynamic-versioning]
 vcs = "git"
 style = "pep440"
 pattern = "^v(?P<base>\\d+\\.\\d+\\.\\d+)"
 
-[tool.poetry-dynamic-versioning.substitution]
-files = ["rembg/__init__.py"]
+[tool.hatch.build.targets.wheel]
+packages = ["rembg"]
+
+[tool.hatch.build.targets.sdist]
+only-include = ["rembg"]
