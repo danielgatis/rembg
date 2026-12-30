@@ -106,7 +106,7 @@ def b_command(
     image_width: int,
     image_height: int,
     output_specifier: str,
-    **kwargs
+    **kwargs,
 ) -> None:
     """
     Command-line interface for processing images by removing the background using a specified model and generating a mask.
