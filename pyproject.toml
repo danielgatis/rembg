@@ -29,6 +29,10 @@ python = "^3.12"
 # CA bundle for model downloads (rembg/download.py).
 certifi = ">=2026.11.20"
 fastjsonschema = "^2.22.3"
+# Not imported directly, but pymatting needs it. 0.67.0 is the first release that
+# supports NumPy 2.5. Without a floor, uv pairs NumPy 2.6 with numba 0.63.0b1, the
+# only build that sets no NumPy upper bound, and "import rembg" fails.
+numba = ">=0.67.0"
 numpy = "^2.5.5"
 # 13.0.0 fixes many decoder CVEs; gradio allows pillow 13 from 6.32.0.
 pillow = ">=13.0.0,<14.0.0"
