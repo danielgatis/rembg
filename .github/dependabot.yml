@@ -1,0 +1,23 @@
+version: 2
+
+updates:
+  - package-ecosystem: uv
+    directory: /
+    schedule:
+      interval: weekly
+    # Keep the version ranges in pyproject.toml when they already allow the new
+    # release: some floors are low on purpose, such as the one of onnxruntime.
+    versioning-strategy: increase-if-necessary
+    allow:
+      - dependency-type: all
+    groups:
+      python:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
