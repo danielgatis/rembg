@@ -1,7 +1,7 @@
 import json
 import pathlib
 import sys
-from typing import IO
+from typing import IO, Any, cast
 
 import click
 
@@ -99,7 +99,9 @@ from ..sessions import sessions_names
     default=None,
     type=click.File("wb", lazy=True),
 )
-def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
+def i_command(
+    model: str, extras: str, input: IO[bytes], output: IO[bytes], **kwargs: Any
+) -> None:
     """
     Click command line interface function to process an input file based on the provided
     options.
@@ -139,4 +141,4 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
         else:
             output = click.get_binary_stream("stdout")
 
-    output.write(result)
+    output.write(cast(bytes, result))

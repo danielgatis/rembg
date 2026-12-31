@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -69,7 +70,7 @@ palette4 = [
 
 
 class Unet2ClothSession(BaseSession):
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the cloth category of an image.
 
@@ -125,7 +126,7 @@ class Unet2ClothSession(BaseSession):
         return [category_mask(p) for p in (palette1, palette2, palette3)]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         fname = f"{cls.name(*args, **kwargs)}.onnx"
         existing = cls.resolve_existing(fname, *args, **kwargs)
         if existing is not None:
@@ -146,5 +147,5 @@ class Unet2ClothSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         return "u2net_cloth_seg"

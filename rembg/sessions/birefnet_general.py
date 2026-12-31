@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -14,10 +15,11 @@ class BiRefNetSessionGeneral(BaseSession):
     BaseSession.
     """
 
-    def sigmoid(self, mat):
-        return 1 / (1 + np.exp(-mat))
+    def sigmoid(self, mat: np.ndarray) -> np.ndarray:
+        probabilities: np.ndarray = 1 / (1 + np.exp(-mat))
+        return probabilities
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predicts the output masks for the input image using the inner session.
 
@@ -47,7 +49,7 @@ class BiRefNetSessionGeneral(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Downloads the BiRefNet-General model file from a specific URL and saves it.
 
@@ -78,7 +80,7 @@ class BiRefNetSessionGeneral(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the name of the BiRefNet-General session.
 

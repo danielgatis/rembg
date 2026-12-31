@@ -1,3 +1,5 @@
+from typing import Any
+
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
@@ -9,7 +11,9 @@ from .base import BaseSession
 class DisCustomSession(BaseSession):
     """This is a class representing a custom session for the Dis model."""
 
-    def __init__(self, model_name: str, sess_opts: ort.SessionOptions, *args, **kwargs):
+    def __init__(
+        self, model_name: str, sess_opts: ort.SessionOptions, *args: Any, **kwargs: Any
+    ) -> None:
         """
         Initialize a new DisCustomSession object.
 
@@ -25,7 +29,7 @@ class DisCustomSession(BaseSession):
 
         super().__init__(model_name, sess_opts, *args, **kwargs)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predicts the mask image for the input image.
 
@@ -56,7 +60,7 @@ class DisCustomSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Download the model files.
 
@@ -70,7 +74,7 @@ class DisCustomSession(BaseSession):
         return cls.validate_model_path(*args, **kwargs)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Get the name of the model.
 

@@ -3,7 +3,7 @@ import pathlib
 import sys
 import threading
 import time
-from typing import cast
+from typing import Any, cast
 
 import click
 from PIL import Image, UnidentifiedImageError
@@ -252,7 +252,7 @@ def p_command(
     watch: bool,
     delete_input: bool,
     accept_usage_cost: bool,
-    **kwargs,
+    **kwargs: Any,
 ) -> None:
     """
     Command-line interface (CLI) program for performing background removal on images in

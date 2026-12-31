@@ -69,7 +69,8 @@ def _estimate_foreground(img: np.ndarray, alpha: np.ndarray) -> np.ndarray:
 
     with _foreground_lock:
         foreground = pymatting.estimate_foreground_ml(img, alpha)
-    return pymatting.stack_images(foreground, alpha)
+    cutout: np.ndarray = pymatting.stack_images(foreground, alpha)
+    return cutout
 
 
 def alpha_matting_cutout(

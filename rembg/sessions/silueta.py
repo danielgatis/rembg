@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -11,7 +12,7 @@ from .base import BaseSession
 class SiluetaSession(BaseSession):
     """This is a class representing a SiluetaSession object."""
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the mask of the input image.
 
@@ -45,7 +46,7 @@ class SiluetaSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Download the pre-trained model file.
 
@@ -79,7 +80,7 @@ class SiluetaSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Return the name of the model.
 

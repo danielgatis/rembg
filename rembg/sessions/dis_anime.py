@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -13,7 +14,7 @@ class DisSession(BaseSession):
     This class represents a session for object detection.
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Use a pre-trained model to predict the object in the given image.
 
@@ -41,7 +42,7 @@ class DisSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Download the pre-trained models.
 
@@ -72,7 +73,7 @@ class DisSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Get the name of the pre-trained model.
 

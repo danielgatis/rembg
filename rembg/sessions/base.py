@@ -18,7 +18,9 @@ MIN_SUBJECT_PROBABILITY = 0.1
 class BaseSession:
     """This is a base class for managing a session with a machine learning model."""
 
-    def __init__(self, model_name: str, sess_opts: ort.SessionOptions, *args, **kwargs):
+    def __init__(
+        self, model_name: str, sess_opts: ort.SessionOptions, *args: Any, **kwargs: Any
+    ) -> None:
         """Initialize an instance of the BaseSession class."""
         self.model_name = model_name
 
@@ -34,7 +36,7 @@ class BaseSession:
 
     @staticmethod
     def _select_providers(
-        kwargs: dict, sess_opts: ort.SessionOptions | None = None
+        kwargs: dict[str, Any], sess_opts: ort.SessionOptions | None = None
     ) -> list[Provider]:
         """Pop the caller's `providers` list, or pick the best one available.
 
@@ -123,8 +125,8 @@ class BaseSession:
         mean: tuple[float, float, float],
         std: tuple[float, float, float],
         size: tuple[int, int],
-        *args,
-        **kwargs,
+        *args: Any,
+        **kwargs: Any,
     ) -> dict[str, np.ndarray]:
         im = img.convert("RGB").resize(size, Image.Resampling.LANCZOS)
 
@@ -157,13 +159,14 @@ class BaseSession:
         if ma == mi:
             return pred.clip(0, 1)
 
-        return (pred - mi) / (ma - mi)
+        stretched: np.ndarray = (pred - mi) / (ma - mi)
+        return stretched
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         raise NotImplementedError
 
     @classmethod
-    def is_local(cls, *args, **kwargs) -> bool:
+    def is_local(cls, *args: Any, **kwargs: Any) -> bool:
         """Whether inference runs on this machine.
 
         Return False for sessions that send the image to a remote service, so
@@ -172,7 +175,7 @@ class BaseSession:
         return True
 
     @classmethod
-    def requires_credentials(cls, *args, **kwargs) -> bool:
+    def requires_credentials(cls, *args: Any, **kwargs: Any) -> bool:
         """Whether constructing this session needs a credential.
 
         Sessions that return True cannot be instantiated from a bare model name,
@@ -182,7 +185,7 @@ class BaseSession:
         return False
 
     @classmethod
-    def has_usage_cost(cls, *args, **kwargs) -> bool:
+    def has_usage_cost(cls, *args: Any, **kwargs: Any) -> bool:
         """Whether each prediction bills the user.
 
         Batch entry points should warn before spending on a large run.
@@ -190,11 +193,11 @@ class BaseSession:
         return False
 
     @classmethod
-    def checksum_disabled(cls, *args, **kwargs):
+    def checksum_disabled(cls, *args: Any, **kwargs: Any) -> bool:
         return os.getenv("MODEL_CHECKSUM_DISABLED", None) is not None
 
     @classmethod
-    def legacy_home(cls, *args, **kwargs):
+    def legacy_home(cls, *args: Any, **kwargs: Any) -> str:
         """The pre-0.0.0 flat model directory, kept for reading only.
 
         Models used to live directly in `~/.u2net`, whatever their architecture.
@@ -208,7 +211,7 @@ class BaseSession:
         )
 
     @classmethod
-    def rembg_home(cls, *args, **kwargs):
+    def rembg_home(cls, *args: Any, **kwargs: Any) -> str:
         """Root directory for rembg data.
 
         `U2NET_HOME` still wins when set, so anyone who already points it at a
@@ -223,7 +226,7 @@ class BaseSession:
         return os.path.expanduser(os.getenv("REMBG_HOME", default))
 
     @classmethod
-    def u2net_home(cls, *args, **kwargs):
+    def u2net_home(cls, *args: Any, **kwargs: Any) -> str:
         """Deprecated alias for `rembg_home`.
 
         Kept because third-party code calls it. New code should use
@@ -232,14 +235,14 @@ class BaseSession:
         return cls.rembg_home(*args, **kwargs)
 
     @classmethod
-    def model_dir(cls, *args, **kwargs):
+    def model_dir(cls, *args: Any, **kwargs: Any) -> str:
         """Directory holding this model's files: `<home>/models/<name>`."""
         return os.path.join(
             cls.rembg_home(*args, **kwargs), "models", cls.name(*args, **kwargs)
         )
 
     @classmethod
-    def resolve_existing(cls, fname, *args, **kwargs):
+    def resolve_existing(cls, fname: str, *args: Any, **kwargs: Any) -> str | None:
         """Return an already-downloaded copy of `fname`, or None.
 
         Looks in the per-model directory first, then in the old flat layout, so
@@ -258,7 +261,7 @@ class BaseSession:
         return None
 
     @classmethod
-    def validate_model_path(cls, *args, **kwargs):
+    def validate_model_path(cls, *args: Any, **kwargs: Any) -> str:
         """Resolve the caller's `model_path`, refusing anything outside the
         model directories.
 
@@ -271,7 +274,7 @@ class BaseSession:
 
         # realpath, not abspath: a symlink inside the models directory must not
         # be able to point the check at a file outside it.
-        abs_path = os.path.realpath(os.path.expanduser(model_path))
+        abs_path: str = os.path.realpath(os.path.expanduser(model_path))
 
         allowed = [
             os.path.realpath(cls.rembg_home(*args, **kwargs)),
@@ -287,9 +290,9 @@ class BaseSession:
         )
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str | tuple[str, str]:
         raise NotImplementedError
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         raise NotImplementedError

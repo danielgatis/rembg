@@ -35,7 +35,7 @@ _check_prompt = fastjsonschema.compile(
 
 
 def warp_affine(
-    image: np.ndarray, matrix: np.ndarray, output_shape: tuple
+    image: np.ndarray, matrix: np.ndarray, output_shape: tuple[int, int]
 ) -> np.ndarray:
     """
     Apply affine transformation to an image (matching cv2.warpAffine behavior).
@@ -69,6 +69,7 @@ def warp_affine(
     src_x = M_inv[0, 0] * x_coords + M_inv[0, 1] * y_coords + M_inv[0, 2]
     src_y = M_inv[1, 0] * x_coords + M_inv[1, 1] * y_coords + M_inv[1, 2]
 
+    result: np.ndarray
     if image.ndim == 2:
         result = map_coordinates(
             image.astype(np.float64),
@@ -91,7 +92,9 @@ def warp_affine(
     return result.astype(image.dtype)
 
 
-def get_preprocess_shape(oldh: int, oldw: int, long_side_length: int):
+def get_preprocess_shape(
+    oldh: int, oldw: int, long_side_length: int
+) -> tuple[int, int]:
     scale = long_side_length * 1.0 / max(oldh, oldw)
     newh, neww = oldh * scale, oldw * scale
     neww = int(neww + 0.5)
@@ -100,7 +103,9 @@ def get_preprocess_shape(oldh: int, oldw: int, long_side_length: int):
     return (newh, neww)
 
 
-def apply_coords(coords: np.ndarray, original_size, target_length):
+def apply_coords(
+    coords: np.ndarray, original_size: tuple[int, int], target_length: int
+) -> np.ndarray:
     old_h, old_w = original_size
     new_h, new_w = get_preprocess_shape(
         original_size[0], original_size[1], target_length
@@ -113,7 +118,7 @@ def apply_coords(coords: np.ndarray, original_size, target_length):
     return coords
 
 
-def get_input_points(prompt):
+def get_input_points(prompt: list[dict[str, Any]]) -> tuple[np.ndarray, np.ndarray]:
     points = []
     labels = []
 
@@ -127,8 +132,7 @@ def get_input_points(prompt):
             labels.append(2)
             labels.append(3)
 
-    points, labels = np.array(points), np.array(labels)
-    return points, labels
+    return np.array(points), np.array(labels)
 
 
 def _validated_prompt(prompt: Any, original_size: tuple[int, int]) -> Any:
@@ -142,7 +146,9 @@ def _validated_prompt(prompt: Any, original_size: tuple[int, int]) -> Any:
     return prompt
 
 
-def transform_masks(masks, original_size, transform_matrix):
+def transform_masks(
+    masks: np.ndarray, original_size: tuple[int, int], transform_matrix: np.ndarray
+) -> np.ndarray:
     output_masks = []
 
     for batch in range(masks.shape[0]):
@@ -277,9 +283,9 @@ class SamSession(BaseSession):
         self,
         model_name: str,
         sess_opts: ort.SessionOptions,
-        *args,
-        **kwargs,
-    ):
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         """
         Initialize a new SamSession with the given model name and session options.
 
@@ -310,8 +316,8 @@ class SamSession(BaseSession):
     def predict(
         self,
         img: PILImage,
-        *args,
-        **kwargs,
+        *args: Any,
+        **kwargs: Any,
     ) -> list[PILImage]:
         """Predict masks for a PIL image and an optional `sam_prompt`."""
         prompt = _validated_prompt(
@@ -359,7 +365,7 @@ class SamSession(BaseSession):
         )
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> tuple[str, str]:
         """
         Class method to download ONNX model files.
 
@@ -386,7 +392,7 @@ class SamSession(BaseSession):
                 f"expected one of {', '.join(sorted(SAM_MODELS))}"
             )
 
-        def known_hash(fname):
+        def known_hash(fname: str) -> str | None:
             if cls.checksum_disabled(*args, **kwargs):
                 return None
             return SAM_CHECKSUMS.get(fname)
@@ -466,7 +472,7 @@ class SamSession(BaseSession):
         )
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Class method to return a string value.
 

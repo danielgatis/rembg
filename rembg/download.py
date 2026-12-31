@@ -11,11 +11,16 @@ import ssl
 import sys
 import tempfile
 import urllib.request
+from typing import IO, Any, Protocol
 
 from tqdm import tqdm
 
 _CHUNK_SIZE = 1024 * 1024
 _TIMEOUT = 30
+
+
+class _Hasher(Protocol):
+    def update(self, data: bytes, /) -> object: ...
 
 
 def _parse_hash(known_hash: str) -> tuple[str, str]:
@@ -61,7 +66,7 @@ def _ssl_context() -> ssl.SSLContext:
 
 def _open(
     request: urllib.request.Request, timeout: float, context: ssl.SSLContext | None
-):
+) -> Any:
     opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context))
     return opener.open(request, timeout=timeout)
 
@@ -73,7 +78,7 @@ def open_url(
     timeout: float,
     data: bytes | None = None,
     context: ssl.SSLContext | None = None,
-):
+) -> Any:
     """Open an HTTP(S) `url`, sending `data` as a POST body when given.
 
     urllib would also open file:// and other local schemes, so refuse them.
@@ -89,7 +94,13 @@ def open_url(
     return _open(request, timeout, context)
 
 
-def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
+def _fetch(
+    url: str,
+    out: IO[bytes],
+    hasher: _Hasher | None,
+    desc: str,
+    progressbar: bool,
+) -> None:
     with open_url(
         url,
         headers={"User-Agent": "rembg"},

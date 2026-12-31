@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 from .birefnet_general import BiRefNetSessionGeneral
 
@@ -17,7 +18,7 @@ class BiRefNetSessionGeneralFP16(BiRefNetSessionGeneral):
     """
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the path to the float16 model, converting it on first use.
 
@@ -58,7 +59,7 @@ class BiRefNetSessionGeneralFP16(BiRefNetSessionGeneral):
         return path
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the name of the BiRefNet-General-FP16 session.
 

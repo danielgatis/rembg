@@ -14,12 +14,14 @@ from urllib.parse import urljoin, urlparse
 
 import aiohttp
 import click
+import numpy as np
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse, Response
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from .. import __version__
 from ..bg import remove
@@ -95,8 +97,8 @@ def _unwrap_ipv6(
 
 
 def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
-    def blocked(addr) -> bool:
-        return (
+    def blocked(addr: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
+        return bool(
             addr.is_private
             or addr.is_loopback
             or addr.is_link_local
@@ -211,12 +213,12 @@ class _LimitUploadSize:
     that do not declare one.
     """
 
-    def __init__(self, app, path: str, max_bytes: int):
+    def __init__(self, app: ASGIApp, path: str, max_bytes: int) -> None:
         self.app = app
         self.path = path
         self.max_bytes = max_bytes
 
-    async def __call__(self, scope, receive, send):
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if (
             scope["type"] != "http"
             or scope["method"] != "POST"
@@ -235,7 +237,7 @@ class _LimitUploadSize:
         received = 0
         exceeded = False
 
-        async def limited_receive():
+        async def limited_receive() -> Message:
             nonlocal received, exceeded
             message = await receive()
             if message["type"] == "http.request":
@@ -248,7 +250,7 @@ class _LimitUploadSize:
         # FastAPI turns any error raised while parsing the form into a 400, so
         # the exception never reaches this middleware. Drop whatever response
         # the app produces once the limit is hit and answer 413 instead.
-        async def guarded_send(message):
+        async def guarded_send(message: Message) -> None:
             if not exceeded:
                 await send(message)
 
@@ -279,10 +281,10 @@ class _SessionCache:
     by sessions is then bounded by `max_size` cached plus `max_size` in flight.
     """
 
-    def __init__(self, max_size: int):
+    def __init__(self, max_size: int) -> None:
         self.max_size = max(1, max_size)
-        self._sessions: OrderedDict[tuple, BaseSession] = OrderedDict()
-        self._pending: dict[tuple, _PendingBuild] = {}
+        self._sessions: OrderedDict[tuple[str, str], BaseSession] = OrderedDict()
+        self._pending: dict[tuple[str, str], _PendingBuild] = {}
         self._lock = threading.Lock()
         self._builds = threading.BoundedSemaphore(self.max_size)
 
@@ -492,7 +494,7 @@ def s_command(
             extras: str | None = Query(
                 default=None, description="Extra parameters as JSON"
             ),
-        ):
+        ) -> None:
             self.model = model
             self.a = a
             self.af = af
@@ -550,7 +552,7 @@ def s_command(
             query_extras: str | None = Query(
                 default=None, alias="extras", include_in_schema=False
             ),
-        ):
+        ) -> None:
             self.model = model
             self.a = a
             self.af = af
@@ -612,7 +614,7 @@ def s_command(
         return Response(cutout, media_type="image/png")
 
     @app.on_event("startup")
-    def startup():
+    def startup() -> None:
         # Without the UI there is no page at / to show.
         if not no_ui:
             with contextlib.suppress(Exception):
@@ -678,7 +680,7 @@ def s_command(
             str, Query(description="URL of the image that has to be processed.")
         ],
         commons: Annotated[CommonQueryParams, Depends()],
-    ):
+    ) -> Response:
         try:
             _validate_url(url)
         except ValueError as e:
@@ -689,7 +691,12 @@ def s_command(
         # Pin every connection to an already-validated IP so aiohttp cannot
         # re-resolve the hostname to a private address (DNS rebinding).
         class _PinnedResolver(aiohttp.abc.AbstractResolver):
-            async def resolve(self, host, port=0, family=socket.AF_INET):
+            async def resolve(
+                self,
+                host: str,
+                port: int = 0,
+                family: socket.AddressFamily = socket.AF_INET,
+            ) -> list[aiohttp.abc.ResolveResult]:
                 try:
                     ips = _validate_url(f"http://{host}")
                 except ValueError as e:
@@ -706,7 +713,7 @@ def s_command(
                     for ip in ips
                 ]
 
-            async def close(self):
+            async def close(self) -> None:
                 pass
 
         connector = aiohttp.TCPConnector(resolver=_PinnedResolver())
@@ -759,14 +766,16 @@ def s_command(
             File(description="Image file (byte stream) that has to be processed."),
         ],
         commons: Annotated[CommonQueryPostParams, Depends()],
-    ):
+    ) -> Response:
         return await run_in_threadpool(im_without_bg, file, commons)
 
-    def gr_app(app):
+    def gr_app(app: FastAPI) -> FastAPI:
         _fix_bare_socks_proxy_scheme()
         import gradio as gr
 
-        def inference(input_image, model, *args):
+        def inference(
+            input_image: Image.Image, model: str, *args: Any
+        ) -> bytes | Image.Image | np.ndarray:
             a, af, ab, ae, om, ppm, dc, vm, cmd_args = args
 
             kwargs = {

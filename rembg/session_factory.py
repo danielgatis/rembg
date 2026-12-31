@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import onnxruntime as ort
 
@@ -8,9 +9,9 @@ from .sessions.base import BaseSession
 
 def new_session(
     model_name: str = "bria-rmbg",
-    *args,
+    *args: Any,
     sess_opts: ort.SessionOptions | None = None,
-    **kwargs,
+    **kwargs: Any,
 ) -> BaseSession:
     """
     Create a new session object based on the specified model name.

@@ -123,8 +123,7 @@ select = [
 [tool.mypy]
 files = ["rembg"]
 ignore_missing_imports = true
-warn_unused_ignores = true
-warn_redundant_casts = true
+strict = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

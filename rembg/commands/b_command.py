@@ -2,7 +2,7 @@ import io
 import json
 import os
 import sys
-from typing import cast
+from typing import Any, cast
 
 import click
 import PIL
@@ -106,7 +106,7 @@ def b_command(
     image_width: int,
     image_height: int,
     output_specifier: str,
-    **kwargs,
+    **kwargs: Any,
 ) -> None:
     """
     Command-line interface for processing images by removing the background using a

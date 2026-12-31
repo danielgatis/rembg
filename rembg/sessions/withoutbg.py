@@ -3,8 +3,10 @@ import io
 import json
 import os
 import uuid
+from typing import Any
 from urllib import error
 
+import onnxruntime as ort
 from PIL import Image
 from PIL.Image import Image as PILImage
 
@@ -31,7 +33,13 @@ USER_AGENT = f"rembg/{_VERSION}"
 class WithoutBgSession(BaseSession):
     """Session that removes backgrounds via the withoutBG cloud API."""
 
-    def __init__(self, model_name: str, sess_opts, *args, **kwargs):
+    def __init__(
+        self,
+        model_name: str,
+        sess_opts: ort.SessionOptions | None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         """
         Initialize a WithoutBgSession.
 
@@ -57,7 +65,7 @@ class WithoutBgSession(BaseSession):
         self.api_key: str = api_key
         self.timeout = kwargs.get("timeout", DEFAULT_TIMEOUT)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the alpha mask for the input image via the withoutBG API.
 
@@ -127,26 +135,26 @@ class WithoutBgSession(BaseSession):
         return [mask]
 
     @classmethod
-    def is_local(cls, *args, **kwargs) -> bool:
+    def is_local(cls, *args: Any, **kwargs: Any) -> bool:
         """Inference runs on withoutBG's servers, not this machine."""
         return False
 
     @classmethod
-    def requires_credentials(cls, *args, **kwargs) -> bool:
+    def requires_credentials(cls, *args: Any, **kwargs: Any) -> bool:
         """Construction needs an API key (api_key= or WITHOUTBG_API_KEY)."""
         return True
 
     @classmethod
-    def has_usage_cost(cls, *args, **kwargs) -> bool:
+    def has_usage_cost(cls, *args: Any, **kwargs: Any) -> bool:
         """Each prediction bills against the withoutBG API key."""
         return True
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """No local model to download for the withoutBG cloud API."""
         return ""
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """Return the session name."""
         return "withoutbg"

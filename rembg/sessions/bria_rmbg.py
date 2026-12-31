@@ -1,4 +1,5 @@
 import os
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -15,7 +16,7 @@ class BriaRmBgSession(BaseSession):
     This class represents a Bria-rmbg-2.0 session, which is a subclass of BaseSession.
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predicts the output masks for the input image using the inner session.
 
@@ -45,7 +46,7 @@ class BriaRmBgSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Downloads the BRIA-RMBG 2.0 model file from a specific URL and saves it.
 
@@ -72,7 +73,7 @@ class BriaRmBgSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the name of the Bria-rmbg session.
 

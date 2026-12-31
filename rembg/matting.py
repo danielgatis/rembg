@@ -18,6 +18,7 @@ trimap are resized in and the alpha is resized back out.
 """
 
 import os
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -70,15 +71,15 @@ class _ViTMatteFiles(BaseSession):
     everything else instead of inventing a second download path.
     """
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args: Any, **kwargs: Any) -> None:
         raise NotImplementedError("ViTMatte is a refiner, not a session")
 
     @classmethod
-    def name(cls, *args, **kwargs) -> str:
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         return "vitmatte"
 
     @classmethod
-    def download_models(cls, *args, **kwargs) -> str:
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         variant = kwargs.get("variant", DEFAULT_VARIANT)
         spec = VARIANTS[variant]
         fname = spec["fname"]
