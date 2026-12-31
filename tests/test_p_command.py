@@ -185,6 +185,43 @@ def test_watch_names_failed_image_and_keeps_running(
     assert f"failed: {src / 'broken.jpg'}" in result.output
 
 
+def test_failed_image_with_unprintable_name_does_not_stop_the_batch(
+    tmp_path, processed, broken_image
+):
+    """Output redirected on Windows is often cp1252, which has no Cyrillic."""
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(jpeg("red"))
+    (src / "фото.jpg").write_bytes(broken_image)
+    (src / "z.jpg").write_bytes(jpeg("blue"))
+
+    result = CliRunner(charset="cp1252").invoke(
+        p_command, ["-m", "u2netp", str(src), str(dst)]
+    )
+
+    assert "failed: " in result.output
+    assert "image file is truncated" in result.output
+    assert result.exit_code == 1
+    assert sorted(path.name for path in dst.iterdir()) == ["a.png", "z.png"]
+
+
+def test_watch_processes_image_with_unprintable_name(tmp_path, processed, watch_events):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    photo = src / "café.jpg"
+    photo.write_bytes(jpeg("red"))
+
+    result = CliRunner(charset="cp1251").invoke(
+        p_command, ["-m", "u2netp", "-w", "-d", str(src), str(dst)]
+    )
+
+    assert result.exit_code == 0
+    assert "processed: " in result.output
+    assert "failed: " not in result.output
+    assert (dst / "café.png").read_bytes() == b"cutout"
+    assert not photo.exists()
+
+
 @pytest.mark.parametrize(
     "names", [("a/photo.jpg", "b/photo.jpg"), ("photo.jpg", "photo.jpeg")]
 )
