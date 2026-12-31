@@ -10,7 +10,32 @@ permissions:
   contents: read
 
 jobs:
-    test_python:
+    unit:
+        name: Unit (${{ matrix.os }}, Python ${{ matrix.python-version }})
+        runs-on: ${{ matrix.os }}
+        strategy:
+            fail-fast: false
+            matrix:
+                os: [ubuntu-latest]
+                python-version: ["3.12", "3.13", "3.14"]
+                include:
+                    - os: windows-latest
+                      python-version: "3.14"
+                    - os: macos-latest
+                      python-version: "3.14"
+        steps:
+            - uses: actions/checkout@v7
+            - uses: actions/setup-python@v7
+              with:
+                  python-version: ${{ matrix.python-version }}
+            - name: Install uv
+              uses: astral-sh/setup-uv@v10.4.2
+            - name: Install dependencies
+              run: uv sync --locked --python ${{ matrix.python-version }} --extra cpu --extra cli --extra fp16 --extra heif
+            - run: uv run --no-sync pytest tests/unit -rs --cov=rembg --cov-report=term-missing:skip-covered
+
+    integration:
+        name: Integration (real models)
         runs-on: ubuntu-latest
         env:
             REMBG_HOME: ${{ github.workspace }}/.rembg
@@ -22,10 +47,18 @@ jobs:
             - name: Install uv
               uses: astral-sh/setup-uv@v10.4.2
             - name: Install dependencies
-              run: uv sync --locked --extra cpu --extra cli --extra fp16
+              run: uv sync --locked --extra cpu
             - name: Cache models
               uses: actions/cache@v6
               with:
                   path: ${{ env.REMBG_HOME }}
-                  key: rembg-models-${{ hashFiles('tests/test_remove.py') }}
-            - run: uv run --no-sync pytest -rs
+                  key: rembg-models-${{ hashFiles('tests/integration/test_models.py') }}
+                  restore-keys: rembg-models-
+            - run: uv run --no-sync pytest tests/integration -rs
+            - name: Upload the cutouts that differ
+              if: failure()
+              uses: actions/upload-artifact@v7
+              with:
+                  name: integration-failures
+                  path: tests/integration/failures
+                  if-no-files-found: ignore
