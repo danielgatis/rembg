@@ -1,12 +1,16 @@
 ---
-# You can set variables in .env file in root folder
+# You can set variables in a .env file next to this file
 #
 # PUBLIC_PORT=7000:7000
 # REPLICAS_COUNT=1
 
+name: rembg
+
 services:
   app:
-    build: .
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.cpu
     command: ["s"]
     deploy:
       replicas: ${REPLICAS_COUNT:-1}

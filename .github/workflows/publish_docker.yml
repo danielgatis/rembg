@@ -48,6 +48,7 @@ jobs:
         uses: docker/build-push-action@v7
         with:
           context: .
+          file: docker/Dockerfile.cpu
           platforms: linux/amd64
           push: true
           # mode=max records build args in the provenance attestation.
