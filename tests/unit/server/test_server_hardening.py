@@ -1,6 +1,8 @@
+import asyncio
 import importlib
 import io
 import json
+import socket
 import sys
 import threading
 import time
@@ -368,3 +370,35 @@ def test_os_error_with_an_intact_image_is_a_server_error(png, built):
     with mock.patch.object(FakeSession, "predict", side_effect=OSError("disk")) as p:
         assert post(make_client(), png).status_code == 500
     p.assert_called_once()
+
+
+def test_pinned_resolver_handles_ipv6_literals(built):
+    captured = {}
+
+    class StopConnect(RuntimeError):
+        pass
+
+    def fake_connector(*, resolver):
+        captured["resolver"] = resolver
+        raise StopConnect
+
+    with mock.patch.object(s_command.aiohttp, "TCPConnector", fake_connector):
+        make_client().get(
+            "/api/remove",
+            params={"url": "http://[2606:4700:4700::1111]/image.png"},
+        )
+
+    resolver = captured["resolver"]
+    results = asyncio.run(resolver.resolve("2606:4700:4700::1111", 80, socket.AF_INET))
+    assert results == [
+        {
+            "hostname": "2606:4700:4700::1111",
+            "host": "2606:4700:4700::1111",
+            "port": 80,
+            "family": socket.AF_INET6,
+            "proto": 0,
+            "flags": socket.AI_NUMERICHOST,
+        }
+    ]
+    with pytest.raises(OSError, match="Blocked host"):
+        asyncio.run(resolver.resolve("::1", 80, socket.AF_INET6))
