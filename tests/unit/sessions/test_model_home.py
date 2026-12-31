@@ -15,7 +15,7 @@ def clean_env(monkeypatch):
 
 
 def test_defaults_to_dot_rembg(clean_env):
-    assert U2netSession.rembg_home() == os.path.expanduser("~/.rembg")
+    assert U2netSession.rembg_home() == os.path.join(os.path.expanduser("~"), ".rembg")
 
 
 def test_rembg_home_env_wins_over_default(clean_env):
