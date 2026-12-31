@@ -84,8 +84,11 @@ assert len(done) == len(calls)
 
 def test_server_loads_pymatting_before_accepting_requests() -> None:
     assert _loads_pymatting("""
+import sys
 import uvicorn
-uvicorn.run = lambda *args, **kwargs: None
+def run(*args, **kwargs):
+    assert "pymatting" in sys.modules
+uvicorn.run = run
 from rembg.commands.s_command import s_command
 s_command.main(["--no-ui"], standalone_mode=False)
 """)
