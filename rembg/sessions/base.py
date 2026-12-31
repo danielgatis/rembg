@@ -1,6 +1,7 @@
 import os
 import warnings
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -8,7 +9,7 @@ from PIL import Image
 from PIL.Image import Image as PILImage
 
 # A provider name, or a (name, options) pair, as onnxruntime takes them.
-Provider = Union[str, Tuple[str, Dict[str, Any]]]
+Provider = str | tuple[str, dict[str, Any]]
 
 # Below this peak probability, the model found no subject in the image.
 MIN_SUBJECT_PROBABILITY = 0.1
@@ -33,8 +34,8 @@ class BaseSession:
 
     @staticmethod
     def _select_providers(
-        kwargs: Dict, sess_opts: Optional[ort.SessionOptions] = None
-    ) -> List[Provider]:
+        kwargs: dict, sess_opts: ort.SessionOptions | None = None
+    ) -> list[Provider]:
         """Pop the caller's `providers` list, or pick the best one available.
 
         onnxruntime runs on CPU alone when no providers are passed, even when a
@@ -72,12 +73,12 @@ class BaseSession:
         return ["CPUExecutionProvider"]
 
     @staticmethod
-    def _accelerated_providers(providers: Sequence[Provider]) -> List[str]:
+    def _accelerated_providers(providers: Sequence[Provider]) -> list[str]:
         names = [p if isinstance(p, str) else p[0] for p in providers]
         return [name for name in names if name != "CPUExecutionProvider"]
 
     def _warn_on_provider_fallback(
-        self, requested: Sequence[Provider], sessions: Optional[Sequence[Any]] = None
+        self, requested: Sequence[Provider], sessions: Sequence[Any] | None = None
     ) -> None:
         """Warn when an accelerator was asked for but a session runs on CPU.
 
@@ -119,12 +120,12 @@ class BaseSession:
     def normalize(
         self,
         img: PILImage,
-        mean: Tuple[float, float, float],
-        std: Tuple[float, float, float],
-        size: Tuple[int, int],
+        mean: tuple[float, float, float],
+        std: tuple[float, float, float],
+        size: tuple[int, int],
         *args,
         **kwargs,
-    ) -> Dict[str, np.ndarray]:
+    ) -> dict[str, np.ndarray]:
         im = img.convert("RGB").resize(size, Image.Resampling.LANCZOS)
 
         pixels = np.asarray(im)
@@ -158,7 +159,7 @@ class BaseSession:
 
         return (pred - mi) / (ma - mi)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         raise NotImplementedError
 
     @classmethod

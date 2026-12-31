@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -8,13 +7,15 @@ from PIL.Image import Image as PILImage
 from .. import download
 from .base import BaseSession
 
+CHECKSUM = "sha256:5b486f08200f513f460da46dd701db5fbb47d79b4be4b708a19444bcd4e79958"
+
 
 class BriaRmBgSession(BaseSession):
     """
     This class represents a Bria-rmbg-2.0 session, which is a subclass of BaseSession.
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predicts the output masks for the input image using the inner session.
 
@@ -62,11 +63,7 @@ class BriaRmBgSession(BaseSession):
 
         download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/bria-rmbg-2.0.onnx",
-            (
-                None
-                if cls.checksum_disabled(*args, **kwargs)
-                else "sha256:5b486f08200f513f460da46dd701db5fbb47d79b4be4b708a19444bcd4e79958"
-            ),
+            (None if cls.checksum_disabled(*args, **kwargs) else CHECKSUM),
             fname=fname,
             path=cls.model_dir(*args, **kwargs),
             progressbar=True,

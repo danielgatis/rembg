@@ -1,15 +1,16 @@
 import base64
+import contextlib
 import io
 import json
 import os
 import time
-from typing import List, Optional
-from urllib import error, request
+from urllib import error
 from urllib.parse import urlparse
 
 from PIL import Image
 from PIL.Image import Image as PILImage
 
+from .. import download
 from .base import BaseSession
 
 API_BASE = "https://api.atlascloud.ai"
@@ -74,26 +75,25 @@ class AtlasCloudSession(BaseSession):
             "User-Agent": USER_AGENT,
         }
 
-    def _request_json(self, url: str, data: Optional[bytes] = None) -> dict:
+    def _request_json(self, url: str, data: bytes | None = None) -> dict:
         headers = self._headers()
         if data is not None:
             headers["Content-Type"] = "application/json"
-        req = request.Request(url, data=data, headers=headers)
 
         try:
-            with request.urlopen(req, timeout=self.timeout) as resp:
+            with download.open_url(
+                url, data=data, headers=headers, timeout=self.timeout
+            ) as resp:
                 return json.loads(resp.read().decode("utf-8"))
         except error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
-            try:
+            with contextlib.suppress(json.JSONDecodeError, AttributeError):
                 detail = json.loads(detail).get("message", detail) or detail
-            except (json.JSONDecodeError, AttributeError):
-                pass
             raise RuntimeError(f"atlascloud API error ({e.code}): {detail}") from e
         except error.URLError as e:
             raise RuntimeError(f"atlascloud API request failed: {e.reason}") from e
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predict the alpha mask for the input image via the Atlas Cloud API.
 
@@ -124,7 +124,8 @@ class AtlasCloudSession(BaseSession):
 
         if len(image_bytes) > MAX_UPLOAD_BYTES:
             raise ValueError(
-                f"atlascloud upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
+                "atlascloud upload exceeds the "
+                f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
                 f"({len(image_bytes)} bytes after PNG encode). "
                 "Resize or compress the image and try again."
             )
@@ -157,7 +158,7 @@ class AtlasCloudSession(BaseSession):
 
         return [mask]
 
-    def _poll(self, request_id: str) -> List[str]:
+    def _poll(self, request_id: str) -> list[str]:
         """Poll a prediction until it produces outputs, or fails, or times out."""
         deadline = time.monotonic() + self.poll_timeout
 
@@ -191,9 +192,10 @@ class AtlasCloudSession(BaseSession):
         if urlparse(url).scheme != "https":
             raise RuntimeError(f"atlascloud returned a non-https output URL: {url}")
 
-        req = request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
-            with request.urlopen(req, timeout=self.timeout) as resp:
+            with download.open_url(
+                url, headers={"User-Agent": USER_AGENT}, timeout=self.timeout
+            ) as resp:
                 return resp.read()
         except error.HTTPError as e:
             raise RuntimeError(

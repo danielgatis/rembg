@@ -8,7 +8,7 @@ from rembg.bg import get_concat_v_multi, putalpha_cutout, remove
 
 
 class ThreeMaskSession:
-    """Returns one mask per vertical third, like multi-mask models such as u2net_cloth_seg."""
+    """Returns one mask per vertical third, as u2net_cloth_seg does."""
 
     def predict(self, img, *args, **kwargs):
         width, height = img.size

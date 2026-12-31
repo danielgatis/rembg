@@ -1,27 +1,27 @@
 import numpy as np
 import pytest
 
-onnx = pytest.importorskip("onnx")
-pytest.importorskip("onnxconverter_common")
-
-from onnx import TensorProto, helper, numpy_helper
-
 from rembg.sessions import sessions
 from rembg.sessions.birefnet_general import BiRefNetSessionGeneral
 from rembg.sessions.birefnet_general_fp16 import BiRefNetSessionGeneralFP16
 
+onnx = pytest.importorskip("onnx")
+pytest.importorskip("onnxconverter_common")
+
 
 def _tiny_float32_model(path):
     """A one-Conv stand-in for the float32 BiRefNet, so no download is needed."""
-    weight = numpy_helper.from_array(np.random.rand(1, 3, 3, 3).astype(np.float32), "w")
-    graph = helper.make_graph(
-        [helper.make_node("Conv", ["x", "w"], ["y"], pads=[1, 1, 1, 1])],
+    weight = onnx.numpy_helper.from_array(
+        np.random.rand(1, 3, 3, 3).astype(np.float32), "w"
+    )
+    graph = onnx.helper.make_graph(
+        [onnx.helper.make_node("Conv", ["x", "w"], ["y"], pads=[1, 1, 1, 1])],
         "tiny",
-        [helper.make_tensor_value_info("x", TensorProto.FLOAT, [1, 3, 8, 8])],
-        [helper.make_tensor_value_info("y", TensorProto.FLOAT, [1, 1, 8, 8])],
+        [onnx.helper.make_tensor_value_info("x", onnx.TensorProto.FLOAT, [1, 3, 8, 8])],
+        [onnx.helper.make_tensor_value_info("y", onnx.TensorProto.FLOAT, [1, 1, 8, 8])],
         [weight],
     )
-    onnx.save(helper.make_model(graph), path)
+    onnx.save(onnx.helper.make_model(graph), path)
     return str(path)
 
 
@@ -57,9 +57,9 @@ def test_converts_weights_but_keeps_float32_io(home):
         "birefnet-general-fp16.onnx"
     )
     model = onnx.load(path)
-    assert {t.data_type for t in model.graph.initializer} == {TensorProto.FLOAT16}
-    assert model.graph.input[0].type.tensor_type.elem_type == TensorProto.FLOAT
-    assert model.graph.output[0].type.tensor_type.elem_type == TensorProto.FLOAT
+    assert {t.data_type for t in model.graph.initializer} == {onnx.TensorProto.FLOAT16}
+    assert model.graph.input[0].type.tensor_type.elem_type == onnx.TensorProto.FLOAT
+    assert model.graph.output[0].type.tensor_type.elem_type == onnx.TensorProto.FLOAT
 
 
 def test_conversion_is_cached(home):

@@ -42,11 +42,11 @@ def test_download_models_rejects_before_any_download(tmp_path, monkeypatch):
 
 def test_allowlist_holds_only_published_checkpoints():
     """The allowlist tracks the SAM checkpoints published as release assets."""
-    assert SAM_MODELS == {
+    assert {
         "sam_vit_b_01ec64",
         "sam_vit_l_0b3195",
         "sam_vit_h_4b8939",
-    }
+    } == SAM_MODELS
 
 
 def test_injected_name_never_reaches_a_url_or_path(tmp_path, monkeypatch):

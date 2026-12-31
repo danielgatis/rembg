@@ -1,7 +1,5 @@
 """Optional image container support (HEIC/HEIF/AVIF) via pillow-heif."""
 
-from typing import Optional
-
 HEIF_EXTENSIONS = frozenset({".heic", ".heif", ".heics", ".heifs", ".hif", ".avif"})
 
 # ISO Base Media File Format brands for HEIF/HEIC/AVIF containers (bytes 4..12).
@@ -22,7 +20,7 @@ _HEIF_BRANDS = frozenset(
     }
 )
 
-_HEIF_AVAILABLE: Optional[bool] = None
+_HEIF_AVAILABLE: bool | None = None
 
 HEIF_MISSING_MESSAGE = (
     "HEIC/HEIF/AVIF input detected, but pillow-heif is not installed. "
@@ -42,7 +40,7 @@ def register_heif_support() -> bool:
         return _HEIF_AVAILABLE
 
     try:
-        import pillow_heif  # type: ignore[import-untyped]
+        import pillow_heif
 
         pillow_heif.register_heif_opener()
         _HEIF_AVAILABLE = True

@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -14,7 +13,7 @@ class DisSession(BaseSession):
     This class represents a session for object detection.
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Use a pre-trained model to predict the object in the given image.
 

@@ -109,9 +109,13 @@ def test_threads_bounds_parallel_requests(png, threads):
     sessions = mock.patch.object(s_command, "new_session", SlowSession)
     browser = mock.patch.object(s_command.webbrowser, "open")
     # As a context manager, the client runs the startup handler too.
-    with sessions, browser, make_client("--threads", str(threads)) as client:
-        with ThreadPoolExecutor(6) as pool:
-            codes = list(pool.map(lambda _: post(client, png).status_code, range(6)))
+    with (
+        sessions,
+        browser,
+        make_client("--threads", str(threads)) as client,
+        ThreadPoolExecutor(6) as pool,
+    ):
+        codes = list(pool.map(lambda _: post(client, png).status_code, range(6)))
 
     assert codes == [200] * 6
     assert max(counts) == threads
@@ -206,8 +210,9 @@ def test_erode_size_is_bounded(png, built):
 
 @pytest.fixture
 def small_upload_limit():
-    with mock.patch.object(s_command, "_MAX_IMAGE_BYTES", 1024), mock.patch.object(
-        s_command, "_MAX_FORM_OVERHEAD_BYTES", 0
+    with (
+        mock.patch.object(s_command, "_MAX_IMAGE_BYTES", 1024),
+        mock.patch.object(s_command, "_MAX_FORM_OVERHEAD_BYTES", 0),
     ):
         yield 1024
 

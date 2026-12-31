@@ -37,7 +37,7 @@ def test_transition_addresses_wrapping_internal_v4_are_blocked(addr, embedded):
         "::1",
         "fe80::1",
         "fc00::1",
-        "0.0.0.0",
+        "0.0.0.0",  # noqa: S104 - an address to refuse, not to listen on
     ],
 )
 def test_plain_internal_addresses_stay_blocked(addr):

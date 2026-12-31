@@ -1,14 +1,22 @@
 from io import BytesIO
 from pathlib import Path
 
-from imagehash import phash as hash_img
+import numpy as np
 from PIL import Image
+from scipy.fft import dctn
 
 from rembg import new_session, remove
 
 here = Path(__file__).parent.resolve()
 failures_dir = here / "failures"
 failures_dir.mkdir(exist_ok=True)
+
+
+def hash_img(image):
+    """Perceptual hash: which low frequencies of the image are above their median."""
+    pixels = np.asarray(image.convert("L").resize((32, 32), Image.Resampling.LANCZOS))
+    low = dctn(pixels)[:8, :8]
+    return (low > np.median(low)).tobytes()
 
 
 def test_remove():

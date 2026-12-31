@@ -1,3 +1,4 @@
+import contextlib
 import os
 import pathlib
 import shutil
@@ -15,12 +16,10 @@ def _model_for_file(fname: str) -> str | None:
     """
     names = []
     for session_class in sessions_class:
-        try:
+        # A session that cannot report its own name just cannot claim a file;
+        # skipping it leaves the file unrecognised, which is the safe outcome.
+        with contextlib.suppress(Exception):
             names.append(session_class.name())
-        except Exception:  # nosec B112 - a session that cannot report its own
-            # name just cannot claim a file; skipping it leaves the file
-            # unrecognised, which is the safe outcome here.
-            continue
 
     # SAM ships several files, all sharing a `sam_` prefix.
     if fname.startswith("sam_"):
@@ -35,7 +34,7 @@ def _is_orphan(fname: str) -> bool:
     return fname.startswith("tmp") and "." not in fname
 
 
-@click.command(  # type: ignore
+@click.command(
     name="m",
     help="migrate models from the legacy ~/.u2net directory",
 )

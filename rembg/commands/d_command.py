@@ -3,7 +3,7 @@ import click
 from ..bg import download_models
 
 
-@click.command(  # type: ignore
+@click.command(
     name="d",
     help="download models",
 )

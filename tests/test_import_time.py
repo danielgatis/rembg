@@ -5,19 +5,23 @@ import sys
 import pytest
 
 
-def _loads_pymatting(code: str) -> bool:
-    """Run `code` in a new interpreter and report whether it imported pymatting."""
-    result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            f"{code}\nimport sys; print('pymatting' in sys.modules)",
-        ],
+def _run_python(code: str, **env: str) -> str:
+    """Run `code` in a new interpreter and return what it printed."""
+    result = subprocess.run(  # noqa: S603 - runs only the code in this file
+        [sys.executable, "-c", code],
         capture_output=True,
         text=True,
-        check=True,
+        check=False,
+        env={**os.environ, **env},
     )
-    return result.stdout.split()[-1] == "True"
+    assert result.returncode == 0, result.stderr
+    return result.stdout
+
+
+def _loads_pymatting(code: str) -> bool:
+    """Run `code` in a new interpreter and report whether it imported pymatting."""
+    output = _run_python(f"{code}\nimport sys; print('pymatting' in sys.modules)")
+    return output.split()[-1] == "True"
 
 
 @pytest.mark.parametrize("module", ["rembg", "rembg.cli"])
@@ -73,13 +77,7 @@ threads = [threading.Thread(target=run, args=(call,)) for call in calls]
 [t.join() for t in threads]
 assert len(done) == len(calls)
 """
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        capture_output=True,
-        text=True,
-        env={**os.environ, "NUMBA_THREADING_LAYER": "workqueue"},
-    )
-    assert result.returncode == 0, result.stderr
+    _run_python(code, NUMBA_THREADING_LAYER="workqueue")
 
 
 def test_server_loads_pymatting_before_accepting_requests() -> None:

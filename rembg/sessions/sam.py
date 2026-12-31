@@ -1,6 +1,6 @@
 import os
 from copy import deepcopy
-from typing import Any, List
+from typing import Any
 
 import fastjsonschema
 import numpy as np
@@ -211,12 +211,12 @@ class _PreparedSamImage:
         self._original_size = original_size
         self._transform_matrix = transform_matrix
 
-    def predict(self, *, sam_prompt: Any = _DEFAULT_PROMPT) -> List[PILImage]:
+    def predict(self, *, sam_prompt: Any = _DEFAULT_PROMPT) -> list[PILImage]:
         """Return SAM masks for a prompt in the prepared image's pixel coordinates."""
         prompt = _validated_prompt(sam_prompt, self._original_size)
         return self._predict(prompt)
 
-    def _predict(self, prompt: Any) -> List[PILImage]:
+    def _predict(self, prompt: Any) -> list[PILImage]:
         target_size = 1024
         input_points, input_labels = get_input_points(prompt)
         onnx_coord = np.concatenate([input_points, np.array([[0.0, 0.0]])], axis=0)[
@@ -312,7 +312,7 @@ class SamSession(BaseSession):
         img: PILImage,
         *args,
         **kwargs,
-    ) -> List[PILImage]:
+    ) -> list[PILImage]:
         """Predict masks for a PIL image and an optional `sam_prompt`."""
         prompt = _validated_prompt(
             kwargs.get("sam_prompt", _DEFAULT_PROMPT), (img.height, img.width)
@@ -363,7 +363,10 @@ class SamSession(BaseSession):
         """
         Class method to download ONNX model files.
 
-        This method is responsible for downloading two ONNX model files from specified URLs and saving them locally. The downloaded files are saved with the naming convention 'name_encoder.onnx' and 'name_decoder.onnx', where 'name' is the value returned by the 'name' method.
+        This method is responsible for downloading two ONNX model files from specified
+        URLs and saving them locally. The downloaded files are saved with the naming
+        convention 'name_encoder.onnx' and 'name_decoder.onnx', where 'name' is the
+        value returned by the 'name' method.
 
         Parameters:
             cls: The class object.
@@ -371,7 +374,8 @@ class SamSession(BaseSession):
             **kwargs: Arbitrary keyword arguments.
 
         Returns:
-            tuple: A tuple containing the file paths of the downloaded encoder and decoder models.
+            tuple: A tuple containing the file paths of the downloaded encoder and
+                decoder models.
         """
         model_name = kwargs.get("sam_model", "sam_vit_b_01ec64")
         quant = bool(kwargs.get("sam_quant", False))
@@ -446,7 +450,8 @@ class SamSession(BaseSession):
                     target,
                     f"sam_vit_h_4b8939.encoder_data.{i}.bin",
                 )
-                content.extend(open(fbin, "rb").read())
+                with open(fbin, "rb") as part:
+                    content.extend(part.read())
                 os.remove(fbin)
 
             # Write then rename: the check above only tests that the file exists.

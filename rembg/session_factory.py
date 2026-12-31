@@ -1,5 +1,4 @@
 import os
-from typing import Optional, Type
 
 import onnxruntime as ort
 
@@ -10,20 +9,25 @@ from .sessions.base import BaseSession
 def new_session(
     model_name: str = "bria-rmbg",
     *args,
-    sess_opts: Optional[ort.SessionOptions] = None,
+    sess_opts: ort.SessionOptions | None = None,
     **kwargs,
 ) -> BaseSession:
     """
     Create a new session object based on the specified model name.
 
-    This function searches for the session class based on the model name in the 'sessions_class' list.
+    This function searches for the session class based on the model name in the
+    'sessions_class' list.
     It then creates an instance of the session class with the provided arguments.
-    If not provided, the 'sess_opts' object is created using the 'ort.SessionOptions()' constructor.
-    If the 'OMP_NUM_THREADS' environment variable is set, the 'inter_op_num_threads' and 'intra_op_num_threads' options of 'sess_opts' are set to its value if they are using the default value of 0.
+    If not provided, the 'sess_opts' object is created using the 'ort.SessionOptions()'
+    constructor.
+    If the 'OMP_NUM_THREADS' environment variable is set, the 'inter_op_num_threads' and
+    'intra_op_num_threads' options of 'sess_opts' are set to its value if they are using
+    the default value of 0.
 
     Parameters:
         model_name (str): The name of the model.
-        sess_opts (Optional[ort.SessionOptions]): The ONNX runtime session options. If not provided, a new instance is created.
+        sess_opts (Optional[ort.SessionOptions]): The ONNX runtime session options. If
+            not provided, a new instance is created.
         *args: Additional positional arguments.
         **kwargs: Additional keyword arguments.
 
@@ -33,7 +37,7 @@ def new_session(
     Returns:
         BaseSession: The created session object.
     """
-    session_class: Optional[Type[BaseSession]] = None
+    session_class: type[BaseSession] | None = None
 
     for sc in sessions_class:
         if sc.name() == model_name:

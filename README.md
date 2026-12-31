@@ -650,6 +650,16 @@ uv run --no-sync pytest
 
 `--no-sync` keeps the extras installed. The full test suite downloads several GB of models.
 
+Check the code before opening a pull request:
+
+```bash
+uv run --no-sync ruff check --fix
+uv run --no-sync ruff format
+uv run --no-sync mypy
+```
+
+To run ruff on every commit, install [pre-commit](https://pre-commit.com) and run `pre-commit install`.
+
 After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
 
 ## Support

@@ -245,7 +245,7 @@ def test_watch_processes_image_with_unprintable_name(tmp_path, processed, watch_
 def test_inputs_sharing_an_output_name_are_reported(tmp_path, processed, names):
     """Both inputs map to out/photo.png, so one of them gets no cutout."""
     src, dst = tmp_path / "in", tmp_path / "out"
-    for name, color in zip(names, ("red", "blue")):
+    for name, color in zip(names, ("red", "blue"), strict=True):
         (src / name).parent.mkdir(parents=True, exist_ok=True)
         (src / name).write_bytes(jpeg(color))
 
@@ -464,10 +464,10 @@ def test_valid_extras_reach_the_session(tmp_path, monkeypatch):
     src, dst = tmp_path / "in", tmp_path / "out"
     src.mkdir()
 
-    result = run("-x", '{"model_path": "/tmp/model.onnx"}', src, dst)
+    result = run("-x", '{"model_path": "/models/model.onnx"}', src, dst)
 
     assert result.exit_code == 0, result.output
-    assert seen["model_path"] == "/tmp/model.onnx"
+    assert seen["model_path"] == "/models/model.onnx"
 
 
 @pytest.mark.parametrize("extras", ["{not json", "nope", "5", "[1]"])

@@ -81,17 +81,19 @@ def test_predict_rejects_oversized_upload(monkeypatch):
     session = AtlasCloudSession("atlascloud", None)
     img = Image.new("RGB", (10, 10), (0, 0, 0))
 
-    with patch.object(
-        img,
-        "save",
-        side_effect=lambda buf, *args, **kwargs: buf.write(
-            b"x" * (MAX_UPLOAD_BYTES + 1)
+    with (
+        patch.object(
+            img,
+            "save",
+            side_effect=lambda buf, *args, **kwargs: buf.write(
+                b"x" * (MAX_UPLOAD_BYTES + 1)
+            ),
         ),
+        patch("rembg.sessions.atlascloud.request.urlopen") as mock_urlopen,
     ):
-        with patch("rembg.sessions.atlascloud.request.urlopen") as mock_urlopen:
-            with pytest.raises(ValueError, match="20 MB limit"):
-                session.predict(img)
-            mock_urlopen.assert_not_called()
+        with pytest.raises(ValueError, match="20 MB limit"):
+            session.predict(img)
+        mock_urlopen.assert_not_called()
 
 
 def test_predict_polls_then_returns_mask_matching_input_size(monkeypatch):
@@ -163,9 +165,11 @@ def test_predict_raises_when_prediction_fails(monkeypatch):
         _json_resp({"data": {"status": "failed", "error": "upstream rejected"}}),
     ]
 
-    with patch("rembg.sessions.atlascloud.request.urlopen", side_effect=responses):
-        with pytest.raises(RuntimeError, match="upstream rejected"):
-            session.predict(img)
+    with (
+        patch("rembg.sessions.atlascloud.request.urlopen", side_effect=responses),
+        pytest.raises(RuntimeError, match="upstream rejected"),
+    ):
+        session.predict(img)
 
 
 def test_predict_times_out(monkeypatch):
@@ -179,9 +183,11 @@ def test_predict_times_out(monkeypatch):
         _json_resp({"data": {"status": "processing"}}),
     ]
 
-    with patch("rembg.sessions.atlascloud.request.urlopen", side_effect=responses):
-        with pytest.raises(RuntimeError, match="did not finish within"):
-            session.predict(img)
+    with (
+        patch("rembg.sessions.atlascloud.request.urlopen", side_effect=responses),
+        pytest.raises(RuntimeError, match="did not finish within"),
+    ):
+        session.predict(img)
 
 
 def test_predict_http_error_raises(monkeypatch):
@@ -197,9 +203,11 @@ def test_predict_http_error_raises(monkeypatch):
         fp=io.BytesIO(json.dumps({"message": "invalid api key"}).encode("utf-8")),
     )
 
-    with patch("rembg.sessions.atlascloud.request.urlopen", side_effect=http_error):
-        with pytest.raises(RuntimeError, match="invalid api key"):
-            session.predict(img)
+    with (
+        patch("rembg.sessions.atlascloud.request.urlopen", side_effect=http_error),
+        pytest.raises(RuntimeError, match="invalid api key"),
+    ):
+        session.predict(img)
 
 
 def test_session_registered():
@@ -212,7 +220,7 @@ def test_session_registered():
 
 
 def test_default_model_is_the_served_remove_background_model(monkeypatch):
-    """The default must be a model id Atlas Cloud serves; a stale id fails every request."""
+    """A default id that Atlas Cloud no longer serves fails every request."""
     from rembg.sessions import atlascloud
 
     assert atlascloud.DEFAULT_MODEL == "midjourney/v8.2/remove-background"
@@ -234,10 +242,12 @@ def test_predict_refuses_non_https_output_url(monkeypatch, output_url):
         _json_resp({"data": {"status": "completed", "outputs": [output_url]}}),
     ]
 
-    with patch(
-        "rembg.sessions.atlascloud.request.urlopen", side_effect=responses
-    ) as mock_urlopen:
-        with pytest.raises(RuntimeError, match="non-https"):
-            session.predict(Image.new("RGB", (8, 8)))
+    with (
+        patch(
+            "rembg.sessions.atlascloud.request.urlopen", side_effect=responses
+        ) as mock_urlopen,
+        pytest.raises(RuntimeError, match="non-https"),
+    ):
+        session.predict(Image.new("RGB", (8, 8)))
 
     assert mock_urlopen.call_count == 2

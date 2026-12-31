@@ -16,7 +16,7 @@ def sha256(data):
 
 
 def md5(data):
-    return hashlib.md5(data).hexdigest()  # nosec B324
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
 @pytest.fixture

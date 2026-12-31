@@ -1,5 +1,3 @@
-from typing import List
-
 import numpy as np
 import onnxruntime as ort
 from PIL import Image
@@ -27,17 +25,20 @@ class DisCustomSession(BaseSession):
 
         super().__init__(model_name, sess_opts, *args, **kwargs)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predicts the mask image for the input image.
 
-        This method takes a PILImage object as input and returns a list of PILImage objects as output. It performs several image processing operations to generate the mask image.
+        This method takes a PILImage object as input and returns a list of PILImage
+        objects as output. It performs several image processing operations to generate
+        the mask image.
 
         Parameters:
             img (PILImage): The input image.
 
         Returns:
-            List[PILImage]: A list of PILImage objects representing the generated mask image.
+            List[PILImage]: A list of PILImage objects representing the generated mask
+                image.
         """
         ort_outs = self.inner_session.run(
             None,

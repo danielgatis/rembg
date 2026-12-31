@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -7,6 +6,8 @@ from PIL.Image import Image as PILImage
 
 from .. import download
 from .base import BaseSession
+
+CHECKSUM = "sha256:798ff57f5cd8eef08eb8475f663369644ace44af14e2f3f261146e2322379af2"
 
 
 class Ben3Session(BaseSession):
@@ -18,7 +19,7 @@ class Ben3Session(BaseSession):
     alpha mask in [0, 1].
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predicts the output masks for the input image using the inner session.
 
@@ -63,11 +64,7 @@ class Ben3Session(BaseSession):
 
         download.retrieve(
             "https://github.com/danielgatis/rembg/releases/download/v0.0.0/ben3.onnx",
-            (
-                None
-                if cls.checksum_disabled(*args, **kwargs)
-                else "sha256:798ff57f5cd8eef08eb8475f663369644ace44af14e2f3f261146e2322379af2"
-            ),
+            (None if cls.checksum_disabled(*args, **kwargs) else CHECKSUM),
             fname=fname,
             path=cls.model_dir(*args, **kwargs),
             progressbar=True,

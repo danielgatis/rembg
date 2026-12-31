@@ -1,13 +1,14 @@
+import contextlib
 import io
 import json
 import os
 import uuid
-from typing import List
-from urllib import error, request
+from urllib import error
 
 from PIL import Image
 from PIL.Image import Image as PILImage
 
+from .. import download
 from .base import BaseSession
 
 API_URL = "https://api.withoutbg.com/v1.0/alpha-channel"
@@ -56,7 +57,7 @@ class WithoutBgSession(BaseSession):
         self.api_key: str = api_key
         self.timeout = kwargs.get("timeout", DEFAULT_TIMEOUT)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predict the alpha mask for the input image via the withoutBG API.
 
@@ -82,7 +83,8 @@ class WithoutBgSession(BaseSession):
 
         if len(image_bytes) > MAX_UPLOAD_BYTES:
             raise ValueError(
-                f"withoutbg upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
+                "withoutbg upload exceeds the "
+                f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
                 f"({len(image_bytes)} bytes after PNG encode). "
                 "Resize or compress the image and try again."
             )
@@ -93,32 +95,27 @@ class WithoutBgSession(BaseSession):
                 f"--{boundary}\r\n"
                 f'Content-Disposition: form-data; name="file"; filename="image.png"\r\n'
                 f"Content-Type: image/png\r\n\r\n"
-            ).encode("utf-8")
+            ).encode()
             + image_bytes
-            + f"\r\n--{boundary}--\r\n".encode("utf-8")
+            + f"\r\n--{boundary}--\r\n".encode()
         )
 
-        req = request.Request(
-            API_URL,
-            data=body,
-            method="POST",
-            headers={
-                "X-API-Key": self.api_key,
-                "User-Agent": USER_AGENT,
-                "Content-Type": f"multipart/form-data; boundary={boundary}",
-                "Content-Length": str(len(body)),
-            },
-        )
+        headers = {
+            "X-API-Key": self.api_key,
+            "User-Agent": USER_AGENT,
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+            "Content-Length": str(len(body)),
+        }
 
         try:
-            with request.urlopen(req, timeout=self.timeout) as resp:
+            with download.open_url(
+                API_URL, data=body, headers=headers, timeout=self.timeout
+            ) as resp:
                 mask_bytes = resp.read()
         except error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
-            try:
+            with contextlib.suppress(json.JSONDecodeError, AttributeError):
                 detail = json.loads(detail).get("detail", detail)
-            except (json.JSONDecodeError, AttributeError):
-                pass
             raise RuntimeError(f"withoutbg API error ({e.code}): {detail}") from e
         except error.URLError as e:
             raise RuntimeError(f"withoutbg API request failed: {e.reason}") from e

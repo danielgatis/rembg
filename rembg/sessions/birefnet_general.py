@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -11,13 +10,14 @@ from .base import BaseSession
 
 class BiRefNetSessionGeneral(BaseSession):
     """
-    This class represents a BiRefNet-General session, which is a subclass of BaseSession.
+    This class represents a BiRefNet-General session, which is a subclass of
+    BaseSession.
     """
 
     def sigmoid(self, mat):
         return 1 / (1 + np.exp(-mat))
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predicts the output masks for the input image using the inner session.
 

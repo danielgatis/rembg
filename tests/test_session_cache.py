@@ -89,7 +89,7 @@ def test_concurrent_builds_are_capped_at_max_sessions():
     requests = [("u2net", {"model_path": f"/m/{i}"}) for i in range(6)]
 
     with mock.patch.object(s_command, "new_session", builder):
-        threads, results, errors = _run(cache, requests)
+        threads, _, errors = _run(cache, requests)
         _wait_until(lambda: builder.active == 2 and len(cache._pending) == 6)
         assert builder.max_active == 2
         builder.release.set()
@@ -107,7 +107,7 @@ def test_failed_build_reaches_every_waiter_and_is_retried():
     cache = s_command._SessionCache(8)
 
     with mock.patch.object(s_command, "new_session", builder):
-        threads, results, errors = _run(cache, [("u2net", {})] * 3)
+        threads, _, errors = _run(cache, [("u2net", {})] * 3)
         _wait_until(lambda: builder.calls == 1 and len(cache._pending) == 1)
         builder.release.set()
         for t in threads:

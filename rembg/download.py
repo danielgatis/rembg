@@ -11,7 +11,6 @@ import ssl
 import sys
 import tempfile
 import urllib.request
-from typing import Optional
 
 from tqdm import tqdm
 
@@ -60,11 +59,34 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=cafile)
 
 
-def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
-    request = urllib.request.Request(url, headers={"User-Agent": "rembg"})
+def open_url(
+    url: str,
+    *,
+    headers: dict[str, str],
+    timeout: float,
+    data: bytes | None = None,
+    context: ssl.SSLContext | None = None,
+):
+    """Open an HTTP(S) `url`, sending `data` as a POST body when given.
 
-    with urllib.request.urlopen(  # nosec B310
-        request, timeout=_TIMEOUT, context=_ssl_context()
+    urllib would also open file:// and other local schemes, so refuse them.
+    """
+    if not url.startswith(("https://", "http://")):
+        raise ValueError(f"Only http and https URLs can be opened: {url}")
+
+    # ruff cannot see the check above.
+    request = urllib.request.Request(url, data=data, headers=headers)  # noqa: S310
+    return urllib.request.urlopen(  # noqa: S310
+        request, timeout=timeout, context=context
+    )
+
+
+def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
+    with open_url(
+        url,
+        headers={"User-Agent": "rembg"},
+        timeout=_TIMEOUT,
+        context=_ssl_context(),
     ) as response:
         length = response.headers.get("Content-Length")
         total = int(length) if length and length.isdigit() else None
@@ -94,7 +116,7 @@ def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
 
 def retrieve(
     url: str,
-    known_hash: Optional[str],
+    known_hash: str | None,
     fname: str,
     path: str,
     progressbar: bool = True,
@@ -111,9 +133,8 @@ def retrieve(
 
     alg, digest = _parse_hash(known_hash) if known_hash else (None, None)
 
-    if os.path.exists(target):
-        if alg is None or _file_hash(target, alg) == digest:
-            return target
+    if os.path.exists(target) and (alg is None or _file_hash(target, alg) == digest):
+        return target
 
     if progressbar:
         print(f"Downloading data from '{url}' to file '{target}'.", file=sys.stderr)

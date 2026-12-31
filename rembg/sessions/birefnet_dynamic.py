@@ -1,12 +1,13 @@
 import os
 
 from .. import download
-from . import BiRefNetSessionGeneral
+from .birefnet_general import BiRefNetSessionGeneral
 
 
 class BiRefNetSessionDynamic(BiRefNetSessionGeneral):
     """
-    This class represents a BiRefNet-Dynamic session, which is a subclass of BiRefNetSessionGeneral.
+    This class represents a BiRefNet-Dynamic session, which is a subclass of
+    BiRefNetSessionGeneral.
     """
 
     @classmethod

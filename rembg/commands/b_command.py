@@ -12,7 +12,7 @@ from ..session_factory import new_session
 from ..sessions import sessions_names
 
 
-@click.command(  # type: ignore
+@click.command(
     name="b",
     help="for a byte stream as input",
 )
@@ -109,17 +109,23 @@ def b_command(
     **kwargs,
 ) -> None:
     """
-    Command-line interface for processing images by removing the background using a specified model and generating a mask.
+    Command-line interface for processing images by removing the background using a
+    specified model and generating a mask.
 
-    This CLI command takes several options and arguments to configure the background removal process and save the processed images.
+    This CLI command takes several options and arguments to configure the background
+    removal process and save the processed images.
 
     Parameters:
         model (str): The name of the model to use for background removal.
-        extras (str): Additional options in JSON format that can be passed to customize the background removal process.
+        extras (str): Additional options in JSON format that can be passed to customize
+            the background removal process.
         image_width (int): The width of the input images in pixels.
         image_height (int): The height of the input images in pixels.
-        output_specifier (str): A printf-style specifier for the output filenames. If specified, the processed images will be saved to the specified output directory with filenames generated using the specifier.
-        **kwargs: Additional keyword arguments that can be used to customize the background removal process.
+        output_specifier (str): A printf-style specifier for the output filenames. If
+            specified, the processed images will be saved to the specified output
+            directory with filenames generated using the specifier.
+        **kwargs: Additional keyword arguments that can be used to customize the
+            background removal process.
 
     Returns:
         None
@@ -127,8 +133,8 @@ def b_command(
     if extras:
         try:
             kwargs.update(json.loads(extras))
-        except Exception:
-            raise click.BadParameter("extras must be a valid JSON string")
+        except Exception as e:
+            raise click.BadParameter("extras must be a valid JSON string") from e
 
     if image_width < 1 or image_height < 1:
         raise click.BadParameter("image_width and image_height must be at least 1")
@@ -136,12 +142,12 @@ def b_command(
     if output_specifier:
         try:
             output_specifier % 0
-        except (TypeError, ValueError):
+        except (TypeError, ValueError) as e:
             raise click.BadParameter(
                 "output_specifier must contain exactly one printf-style "
                 "placeholder for the image index (e.g. 'output-%d.png'); "
                 "escape literal percent signs as '%%'"
-            )
+            ) from e
 
     session = new_session(model, **kwargs)
     bytes_per_img = image_width * image_height * 3
@@ -171,7 +177,8 @@ def b_command(
             break
         if len(img_bytes) < bytes_per_img:
             raise click.ClickException(
-                f"Incomplete frame {idx}: expected {bytes_per_img} bytes, got {len(img_bytes)}"
+                f"Incomplete frame {idx}: expected {bytes_per_img} bytes, "
+                f"got {len(img_bytes)}"
             )
 
         img = PIL.Image.frombytes("RGB", (image_width, image_height), img_bytes)

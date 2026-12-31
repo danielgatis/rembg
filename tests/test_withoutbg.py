@@ -49,17 +49,19 @@ def test_predict_rejects_oversized_upload(monkeypatch):
     session = WithoutBgSession("withoutbg", None)
     img = Image.new("RGB", (10, 10), (0, 0, 0))
 
-    with patch.object(
-        img,
-        "save",
-        side_effect=lambda buf, *args, **kwargs: buf.write(
-            b"x" * (MAX_UPLOAD_BYTES + 1)
+    with (
+        patch.object(
+            img,
+            "save",
+            side_effect=lambda buf, *args, **kwargs: buf.write(
+                b"x" * (MAX_UPLOAD_BYTES + 1)
+            ),
         ),
+        patch("rembg.sessions.withoutbg.request.urlopen") as mock_urlopen,
     ):
-        with patch("rembg.sessions.withoutbg.request.urlopen") as mock_urlopen:
-            with pytest.raises(ValueError, match="20 MB limit"):
-                session.predict(img)
-            mock_urlopen.assert_not_called()
+        with pytest.raises(ValueError, match="20 MB limit"):
+            session.predict(img)
+        mock_urlopen.assert_not_called()
 
 
 def test_predict_returns_mask_matching_input_size(monkeypatch):
@@ -125,9 +127,11 @@ def test_predict_http_error_raises(monkeypatch):
         fp=io.BytesIO(json.dumps({"detail": "Invalid API Key"}).encode("utf-8")),
     )
 
-    with patch("rembg.sessions.withoutbg.request.urlopen", side_effect=http_error):
-        with pytest.raises(RuntimeError, match="Invalid API Key"):
-            session.predict(img)
+    with (
+        patch("rembg.sessions.withoutbg.request.urlopen", side_effect=http_error),
+        pytest.raises(RuntimeError, match="Invalid API Key"),
+    ):
+        session.predict(img)
 
 
 def test_session_registered():

@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -12,11 +11,13 @@ from .base import BaseSession
 class SiluetaSession(BaseSession):
     """This is a class representing a SiluetaSession object."""
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predict the mask of the input image.
 
-        This method takes an image as input, preprocesses it, and performs a prediction to generate a mask. The generated mask is then post-processed and returned as a list of PILImage objects.
+        This method takes an image as input, preprocesses it, and performs a prediction
+        to generate a mask. The generated mask is then post-processed and returned as a
+        list of PILImage objects.
 
         Parameters:
             img (PILImage): The input image to be processed.
@@ -48,7 +49,8 @@ class SiluetaSession(BaseSession):
         """
         Download the pre-trained model file.
 
-        This method downloads the pre-trained model file from a specified URL. The file is saved to the U2NET home directory.
+        This method downloads the pre-trained model file from a specified URL. The file
+        is saved to the U2NET home directory.
 
         Parameters:
             *args: Variable length argument list.

@@ -1,5 +1,4 @@
 import os
-from typing import List
 
 import numpy as np
 from PIL import Image
@@ -11,10 +10,11 @@ from .base import BaseSession
 
 class U2netHumanSegSession(BaseSession):
     """
-    This class represents a session for performing human segmentation using the U2Net model.
+    This class represents a session for performing human segmentation using the U2Net
+    model.
     """
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args, **kwargs) -> list[PILImage]:
         """
         Predicts human segmentation masks for the input image.
 

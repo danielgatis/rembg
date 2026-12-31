@@ -1,3 +1,5 @@
+import contextlib
+import importlib
 import io
 import ipaddress
 import json
@@ -7,7 +9,7 @@ import socket
 import threading
 import webbrowser
 from collections import OrderedDict
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Annotated, Any
 from urllib.parse import urljoin, urlparse
 
 import aiohttp
@@ -53,16 +55,17 @@ def _fix_bare_socks_proxy_scheme() -> None:
 
 def _server_url(host: str, port: int) -> str:
     """Return the address at which a browser on this computer reaches the server."""
-    if host in ("0.0.0.0", "::"):  # listens on every address
-        host = "localhost"
-    elif ":" in host:
+    with contextlib.suppress(ValueError):  # a host name, not an IP address
+        if ipaddress.ip_address(host).is_unspecified:  # listens on every address
+            host = "localhost"
+    if ":" in host:
         host = f"[{host}]"
     return f"http://{host}:{port}"
 
 
 def _unwrap_ipv6(
-    ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address],
-) -> Union[ipaddress.IPv4Address, ipaddress.IPv6Address]:
+    ip: ipaddress.IPv4Address | ipaddress.IPv6Address,
+) -> ipaddress.IPv4Address | ipaddress.IPv6Address:
     """Return the IPv4 address embedded in an IPv6 transition address.
 
     6to4 (`2002::/16`), NAT64 (`64:ff9b::/96`), Teredo and IPv4-mapped
@@ -88,7 +91,7 @@ def _unwrap_ipv6(
     return ip
 
 
-def _is_blocked_ip(ip: Union[ipaddress.IPv4Address, ipaddress.IPv6Address]) -> bool:
+def _is_blocked_ip(ip: ipaddress.IPv4Address | ipaddress.IPv6Address) -> bool:
     def blocked(addr) -> bool:
         return (
             addr.is_private
@@ -126,7 +129,7 @@ _PREDICT_EXTRAS = frozenset(
 )
 
 
-def _parse_extras(raw: Optional[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
+def _parse_extras(raw: str | None) -> tuple[dict[str, Any], dict[str, Any]]:
     """Split the caller's JSON extras into (session kwargs, predict kwargs).
 
     Raises ValueError on malformed JSON or on a key outside the allowlist.
@@ -136,8 +139,8 @@ def _parse_extras(raw: Optional[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
 
     try:
         extras = json.loads(raw)
-    except json.JSONDecodeError:
-        raise ValueError("extras must be valid JSON.")
+    except json.JSONDecodeError as e:
+        raise ValueError("extras must be valid JSON.") from e
 
     if not isinstance(extras, dict):
         raise ValueError("extras must be a JSON object.")
@@ -154,7 +157,7 @@ def _parse_extras(raw: Optional[str]) -> Tuple[Dict[str, Any], Dict[str, Any]]:
     return session_kwargs, predict_kwargs
 
 
-def _parse_bgcolor(raw: Optional[str]) -> Optional[Tuple[int, int, int, int]]:
+def _parse_bgcolor(raw: str | None) -> tuple[int, int, int, int] | None:
     """Parse `r,g,b` or `r,g,b,a` into RGBA, raising ValueError on anything else.
 
     A missing alpha means opaque, as Pillow does for a 3-tuple RGBA color.
@@ -164,8 +167,10 @@ def _parse_bgcolor(raw: Optional[str]) -> Optional[Tuple[int, int, int, int]]:
 
     try:
         color = tuple(int(part) for part in raw.split(","))
-    except ValueError:
-        raise ValueError("bgc must be comma separated integers, e.g. 255,255,255,255.")
+    except ValueError as e:
+        raise ValueError(
+            "bgc must be comma separated integers, e.g. 255,255,255,255."
+        ) from e
 
     if len(color) not in (3, 4) or not all(0 <= c <= 255 for c in color):
         raise ValueError("bgc must have 3 or 4 values between 0 and 255.")
@@ -244,10 +249,8 @@ class _LimitUploadSize:
             if not exceeded:
                 await send(message)
 
-        try:
+        with contextlib.suppress(_BodyTooLarge):
             await self.app(scope, limited_receive, guarded_send)
-        except _BodyTooLarge:
-            pass
 
         if exceeded:
             await too_large(scope, receive, send)
@@ -258,8 +261,8 @@ class _PendingBuild:
 
     def __init__(self) -> None:
         self.done = threading.Event()
-        self.session: Optional[BaseSession] = None
-        self.error: Optional[BaseException] = None
+        self.session: BaseSession | None = None
+        self.error: BaseException | None = None
 
 
 class _SessionCache:
@@ -275,12 +278,12 @@ class _SessionCache:
 
     def __init__(self, max_size: int):
         self.max_size = max(1, max_size)
-        self._sessions: "OrderedDict[tuple, BaseSession]" = OrderedDict()
-        self._pending: Dict[tuple, _PendingBuild] = {}
+        self._sessions: OrderedDict[tuple, BaseSession] = OrderedDict()
+        self._pending: dict[tuple, _PendingBuild] = {}
         self._lock = threading.Lock()
         self._builds = threading.BoundedSemaphore(self.max_size)
 
-    def get(self, model: str, session_kwargs: Dict[str, Any]) -> BaseSession:
+    def get(self, model: str, session_kwargs: dict[str, Any]) -> BaseSession:
         key = (model, json.dumps(session_kwargs, sort_keys=True, default=str))
 
         with self._lock:
@@ -298,7 +301,8 @@ class _SessionCache:
             pending.done.wait()
             if pending.error is not None:
                 raise pending.error
-            assert pending.session is not None
+            if pending.session is None:
+                raise RuntimeError("The session build ended without a result.")
             return pending.session
 
         # Built outside the lock: loading a model can take seconds and must not
@@ -325,7 +329,7 @@ class _SessionCache:
         return session
 
 
-@click.command(  # type: ignore
+@click.command(
     name="s",
     help="for a http server",
 )
@@ -340,7 +344,7 @@ class _SessionCache:
 @click.option(
     "-h",
     "--host",
-    default="0.0.0.0",
+    default="0.0.0.0",  # noqa: S104 - a server is meant to be reachable
     type=str,
     show_default=True,
     help="host",
@@ -396,7 +400,8 @@ def s_command(
     Command-line interface for running the FastAPI web server.
 
     This function starts the FastAPI web server with the specified port and log level.
-    If the number of worker threads is specified, it sets the thread limiter accordingly.
+    If the number of worker threads is specified, it sets the thread limiter
+    accordingly.
     """
     sessions = _SessionCache(max_sessions)
     url = _server_url(host, port)
@@ -410,7 +415,8 @@ def s_command(
     tags_metadata = [
         {
             "name": "Background Removal",
-            "description": "Endpoints that perform background removal with different image sources.",
+            "description": "Endpoints that perform background removal with "
+            "different image sources.",
             "externalDocs": {
                 "description": "GitHub Source",
                 "url": "https://github.com/danielgatis/rembg",
@@ -479,8 +485,8 @@ def s_command(
             ppm: bool = Query(default=False, description="Post Process Mask"),
             dc: bool = Query(default=False, description="Decontaminate Edges"),
             vm: bool = Query(default=False, description="Refine Edges with ViTMatte"),
-            bgc: Optional[str] = Query(default=None, description="Background Color"),
-            extras: Optional[str] = Query(
+            bgc: str | None = Query(default=None, description="Background Color"),
+            extras: str | None = Query(
                 default=None, description="Extra parameters as JSON"
             ),
         ):
@@ -497,7 +503,7 @@ def s_command(
             try:
                 self.bgc = _parse_bgcolor(bgc)
             except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
+                raise HTTPException(status_code=400, detail=str(e)) from e
 
     class CommonQueryPostParams:
         def __init__(
@@ -530,15 +536,15 @@ def s_command(
             ppm: bool = Form(default=False, description="Post Process Mask"),
             dc: bool = Form(default=False, description="Decontaminate Edges"),
             vm: bool = Form(default=False, description="Refine Edges with ViTMatte"),
-            bgc: Optional[str] = Form(default=None, description="Background Color"),
-            extras: Optional[str] = Form(
+            bgc: str | None = Form(default=None, description="Background Color"),
+            extras: str | None = Form(
                 default=None, description="Extra parameters as JSON"
             ),
             # These two used to be read only from the query string.
-            query_bgc: Optional[str] = Query(
+            query_bgc: str | None = Query(
                 default=None, alias="bgc", include_in_schema=False
             ),
-            query_extras: Optional[str] = Query(
+            query_extras: str | None = Query(
                 default=None, alias="extras", include_in_schema=False
             ),
         ):
@@ -555,13 +561,15 @@ def s_command(
             try:
                 self.bgc = _parse_bgcolor(bgc or query_bgc)
             except ValueError as e:
-                raise HTTPException(status_code=400, detail=str(e))
+                raise HTTPException(status_code=400, detail=str(e)) from e
 
-    def im_without_bg(content: bytes, commons: CommonQueryParams) -> Response:
+    def im_without_bg(
+        content: bytes, commons: CommonQueryParams | CommonQueryPostParams
+    ) -> Response:
         try:
             session_kwargs, predict_kwargs = _parse_extras(commons.extras)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         # Session extras are part of the key: a session built with one caller's
         # api_key or model_path must not be handed to a request that passed another.
@@ -588,15 +596,15 @@ def s_command(
             detail = str(e)
             if detail != HEIF_MISSING_MESSAGE:
                 detail = "The file is not an image or its format is not supported."
-            raise HTTPException(status_code=400, detail=detail)
-        except (OSError, SyntaxError):
+            raise HTTPException(status_code=400, detail=detail) from e
+        except (OSError, SyntaxError) as e:
             # The model can raise these too, and that is not the caller's fault.
             if not _is_unreadable_image(content):
                 raise
             raise HTTPException(
                 status_code=400,
                 detail="The image is damaged or its format is not supported.",
-            )
+            ) from e
 
         return Response(cutout, media_type="image/png")
 
@@ -604,10 +612,8 @@ def s_command(
     def startup():
         # Without the UI there is no page at / to show.
         if not no_ui:
-            try:
+            with contextlib.suppress(Exception):
                 webbrowser.open(url)
-            except Exception:
-                pass
 
         if threads is not None:
             from anyio.to_thread import current_default_thread_limiter
@@ -620,10 +626,10 @@ def s_command(
         pin the connection to them and avoid DNS-rebinding (resolve twice)."""
         try:
             resolved = socket.getaddrinfo(host, None)
-        except Exception:
-            raise ValueError("Could not resolve hostname.")
+        except Exception as e:
+            raise ValueError("Could not resolve hostname.") from e
 
-        ips: List[str] = []
+        ips: list[str] = []
         for item in resolved:
             addr = str(item[4][0])
             ip = ipaddress.ip_address(addr)
@@ -661,18 +667,19 @@ def s_command(
         path="/api/remove",
         tags=["Background Removal"],
         summary="Remove from URL",
-        description="Removes the background from an image obtained by retrieving an URL.",
+        description="Removes the background from an image obtained by "
+        "retrieving an URL.",
     )
     async def get_index(
-        url: str = Query(
-            default=..., description="URL of the image that has to be processed."
-        ),
-        commons: CommonQueryParams = Depends(),
+        url: Annotated[
+            str, Query(description="URL of the image that has to be processed.")
+        ],
+        commons: Annotated[CommonQueryParams, Depends()],
     ):
         try:
             _validate_url(url)
         except ValueError as e:
-            raise HTTPException(status_code=400, detail=str(e))
+            raise HTTPException(status_code=400, detail=str(e)) from e
 
         max_bytes = _MAX_IMAGE_BYTES
 
@@ -682,8 +689,8 @@ def s_command(
             async def resolve(self, host, port=0, family=socket.AF_INET):
                 try:
                     ips = _validate_url(f"http://{host}")
-                except ValueError:
-                    raise OSError(f"Blocked host: {host}")
+                except ValueError as e:
+                    raise OSError(f"Blocked host: {host}") from e
                 return [
                     {
                         "hostname": host,
@@ -715,7 +722,7 @@ def s_command(
                         try:
                             _validate_url(current_url)
                         except ValueError as e:
-                            raise HTTPException(status_code=400, detail=str(e))
+                            raise HTTPException(status_code=400, detail=str(e)) from e
                         continue
 
                     if response.content_length and response.content_length > max_bytes:
@@ -732,7 +739,7 @@ def s_command(
                             raise HTTPException(
                                 status_code=400, detail="Image exceeds maximum size."
                             )
-                    return await run_in_threadpool(im_without_bg, bytes(file), commons)  # type: ignore
+                    return await run_in_threadpool(im_without_bg, bytes(file), commons)
 
             raise HTTPException(status_code=400, detail="Too many redirects.")
 
@@ -740,16 +747,17 @@ def s_command(
         path="/api/remove",
         tags=["Background Removal"],
         summary="Remove from Stream",
-        description="Removes the background from an image sent within the request itself.",
+        description="Removes the background from an image sent within the "
+        "request itself.",
     )
     async def post_index(
-        file: bytes = File(
-            default=...,
-            description="Image file (byte stream) that has to be processed.",
-        ),
-        commons: CommonQueryPostParams = Depends(),
+        file: Annotated[
+            bytes,
+            File(description="Image file (byte stream) that has to be processed."),
+        ],
+        commons: Annotated[CommonQueryPostParams, Depends()],
     ):
-        return await run_in_threadpool(im_without_bg, file, commons)  # type: ignore
+        return await run_in_threadpool(im_without_bg, file, commons)
 
     def gr_app(app):
         _fix_bare_socks_proxy_scheme()
@@ -776,7 +784,7 @@ def s_command(
             try:
                 session_kwargs, predict_kwargs = _parse_extras(cmd_args)
             except ValueError as e:
-                raise gr.Error(str(e))
+                raise gr.Error(str(e)) from e
 
             kwargs.update(session_kwargs)
             kwargs.update(predict_kwargs)
@@ -817,7 +825,7 @@ def s_command(
 
     # Load it before accepting requests, so that the first one that needs matting
     # does not wait for numba to compile it.
-    import pymatting
+    importlib.import_module("pymatting")
 
     print(f"To access the API documentation, go to {url}/api")
     if not no_ui:

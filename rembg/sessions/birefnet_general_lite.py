@@ -1,12 +1,13 @@
 import os
 
 from .. import download
-from . import BiRefNetSessionGeneral
+from .birefnet_general import BiRefNetSessionGeneral
 
 
 class BiRefNetSessionGeneralLite(BiRefNetSessionGeneral):
     """
-    This class represents a BiRefNet-General-Lite session, which is a subclass of BiRefNetSessionGeneral.
+    This class represents a BiRefNet-General-Lite session, which is a subclass of
+    BiRefNetSessionGeneral.
     """
 
     @classmethod
