@@ -13,6 +13,9 @@ RUN uv pip install --system --no-cache ".[cpu,cli]"
 
 RUN rembg d bria-rmbg
 
+# Compile pymatting's numba functions into the image for alpha matting.
+RUN python -c "import pymatting"
+
 EXPOSE 7000
 ENTRYPOINT ["rembg"]
 CMD ["--help"]

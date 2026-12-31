@@ -25,5 +25,5 @@ jobs:
                   enable-cache: false
             - run: uv venv --seed --python ${{ matrix.python-version }}
             - run: ${{ matrix.installer }} install "rembg[cpu,cli]"
-            - run: .venv/bin/python -c "import rembg"
+            - run: .venv/bin/python -c "import rembg, pymatting"
             - run: .venv/bin/rembg --version
