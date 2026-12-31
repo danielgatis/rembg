@@ -697,8 +697,11 @@ def s_command(
                 port: int = 0,
                 family: socket.AddressFamily = socket.AF_INET,
             ) -> list[aiohttp.abc.ResolveResult]:
+                target_host = (
+                    f"[{host}]" if ":" in host and not host.startswith("[") else host
+                )
                 try:
-                    ips = _validate_url(f"http://{host}")
+                    ips = _validate_url(f"http://{target_host}")
                 except ValueError as e:
                     raise OSError(f"Blocked host: {host}") from e
                 return [
@@ -706,7 +709,11 @@ def s_command(
                         "hostname": host,
                         "host": ip,
                         "port": port,
-                        "family": family,
+                        "family": (
+                            socket.AF_INET6
+                            if ipaddress.ip_address(ip).version == 6
+                            else socket.AF_INET
+                        ),
                         "proto": 0,
                         "flags": socket.AI_NUMERICHOST,
                     }
