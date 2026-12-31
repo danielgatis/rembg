@@ -1,3 +1,4 @@
+# Run from the repository root: PyInstaller writes to ./build and ./dist.
 param([switch]$CpuOnly)
 
 # Install uv if not already installed
@@ -9,7 +10,7 @@ if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
 Write-Host "Building CPU version..." -ForegroundColor Cyan
 uv sync --extra cli --extra cpu
 uv pip install pyinstaller
-uv run --no-sync pyinstaller rembg.spec
+uv run --no-sync pyinstaller packaging/windows/rembg.spec
 Rename-Item -Path "dist/rembg" -NewName "rembg-cpu"
 
 # Build GPU version
@@ -21,7 +22,7 @@ if ($CpuOnly) {
 Write-Host "Building GPU version..." -ForegroundColor Cyan
 uv sync --extra cli --extra gpu
 uv pip install pyinstaller
-uv run --no-sync pyinstaller rembg.spec --noconfirm
+uv run --no-sync pyinstaller packaging/windows/rembg.spec --noconfirm
 Rename-Item -Path "dist/rembg" -NewName "rembg-gpu"
 
 Write-Host "Build complete!" -ForegroundColor Green
