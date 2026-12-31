@@ -14,6 +14,9 @@ services:
     build:
       context: .
       dockerfile: docker/Dockerfile.cpu
+    # Always build, so that a run without --project-directory fails on the wrong
+    # context. With an existing image, it would start and ignore .env in the root.
+    pull_policy: build
     command: ["s"]
     deploy:
       replicas: ${REPLICAS_COUNT:-1}
