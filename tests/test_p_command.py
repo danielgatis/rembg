@@ -1,6 +1,7 @@
 import importlib
 import io
 import pathlib
+import sys
 import threading
 import time
 
@@ -15,7 +16,7 @@ from watchdog.events import (
     FileOpenedEvent,
 )
 
-from rembg.commands.p_command import p_command
+from rembg.commands.p_command import _print, p_command
 
 # rembg.commands re-exports the command under the module's own name, so fetch
 # the module itself to patch the names it looks up.
@@ -203,6 +204,22 @@ def test_failed_image_with_unprintable_name_does_not_stop_the_batch(
     assert "image file is truncated" in result.output
     assert result.exit_code == 1
     assert sorted(path.name for path in dst.iterdir()) == ["a.png", "z.png"]
+
+
+def test_print_escapes_undecodable_names_on_strict_utf8_stdout(monkeypatch):
+    """Names with bytes that are not valid UTF-8 stay distinct in the message."""
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="utf-8", errors="strict")
+    monkeypatch.setattr(sys, "stdout", stream)
+
+    _print("failed: x\udcfe.jpg")
+    _print("failed: x\udcff.jpg")
+    stream.flush()
+
+    assert buffer.getvalue().decode("utf-8").splitlines() == [
+        "failed: x\\udcfe.jpg",
+        "failed: x\\udcff.jpg",
+    ]
 
 
 def test_watch_processes_image_with_unprintable_name(tmp_path, processed, watch_events):
