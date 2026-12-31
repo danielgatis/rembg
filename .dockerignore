@@ -1,5 +1,6 @@
 *
 !rembg
+!man
 !pyproject.toml
 !README.md
 !.git
