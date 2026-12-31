@@ -796,6 +796,10 @@ def s_command(
         app = gr.mount_gradio_app(app, interface, path="/")
         return app
 
+    # Load it before accepting requests, so that the first one that needs matting
+    # does not wait for numba to compile it.
+    import pymatting
+
     print(f"To access the API documentation, go to {url}/api")
     if not no_ui:
         print(f"To access the UI, go to {url}")

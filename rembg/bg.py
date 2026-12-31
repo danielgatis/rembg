@@ -1,5 +1,6 @@
 import io
 import sys
+import threading
 from enum import Enum
 from typing import Any, List, Optional, Tuple, Union, cast
 
@@ -21,9 +22,6 @@ except ImportError:
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 from PIL.Image import Image as PILImage
-from pymatting.alpha.estimate_alpha_cf import estimate_alpha_cf
-from pymatting.foreground.estimate_foreground_ml import estimate_foreground_ml
-from pymatting.util.util import stack_images
 from scipy.ndimage import binary_erosion, gaussian_filter, grey_opening
 
 from .image_formats import (
@@ -43,6 +41,10 @@ ort.set_default_logger_severity(3)
 # 3x3 cross, the same footprint as skimage.morphology.disk(1).
 kernel = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=np.uint8)
 
+# numba aborts the process when two threads run its parallel code at once and
+# neither TBB nor OpenMP is available, as is common on macOS.
+_foreground_lock = threading.Lock()
+
 
 class ReturnType(Enum):
     BYTES = 0
@@ -59,6 +61,15 @@ def _keep_input_transparency(cutout: PILImage, img: PILImage) -> PILImage:
         alpha = naive_cutout(img, cutout.getchannel("A")).getchannel("A")
         cutout.putalpha(alpha)
     return cutout
+
+
+def _estimate_foreground(img: np.ndarray, alpha: np.ndarray) -> np.ndarray:
+    """Return the RGBA array of `img` with the background color unmixed."""
+    import pymatting  # Slow to import, see alpha_matting_cutout.
+
+    with _foreground_lock:
+        foreground = pymatting.estimate_foreground_ml(img, alpha)
+    return pymatting.stack_images(foreground, alpha)
 
 
 def alpha_matting_cutout(
@@ -79,6 +90,12 @@ def alpha_matting_cutout(
     The function returns a PIL image representing the cutout of the foreground object
     from the original image.
     """
+    # Imported on first use: without a numba cache for this CPU, importing
+    # pymatting compiles all of its functions, which takes tens of seconds.
+    # Import the whole package: threads that start with different submodules
+    # can deadlock.
+    import pymatting
+
     # PyMatting expects three color channels. Pillow needs an intermediate
     # unpremultiplied mode to convert "La" to RGB.
     rgb = img.convert("LA") if img.mode == "La" else img
@@ -113,14 +130,12 @@ def alpha_matting_cutout(
     if erode_structure_size == 0 and not np.any(trimap == 128):
         alpha = trimap_normalized
     else:
-        alpha = estimate_alpha_cf(img_normalized, trimap_normalized)
-    foreground = estimate_foreground_ml(img_normalized, alpha)
-    cutout = stack_images(foreground, alpha)
+        alpha = pymatting.estimate_alpha_cf(img_normalized, trimap_normalized)
+    cutout = _estimate_foreground(img_normalized, alpha)
 
     cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
-    cutout = Image.fromarray(cutout)
 
-    return _keep_input_transparency(cutout, img)
+    return _keep_input_transparency(Image.fromarray(cutout), img)
 
 
 def naive_cutout(img: PILImage, mask: PILImage) -> PILImage:
@@ -167,8 +182,7 @@ def decontaminate_cutout(img: PILImage, mask: PILImage) -> PILImage:
     img_normalized = np.asarray(rgb) / 255.0
     alpha = np.asarray(mask.convert("L")) / 255.0
 
-    foreground = estimate_foreground_ml(img_normalized, alpha)
-    cutout = stack_images(foreground, alpha)
+    cutout = _estimate_foreground(img_normalized, alpha)
 
     cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
 
