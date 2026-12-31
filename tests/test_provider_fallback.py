@@ -1,6 +1,7 @@
 import json
 import warnings
 
+import onnxruntime as ort
 import pytest
 
 from rembg.sessions.base import BaseSession
@@ -146,3 +147,28 @@ def test_providers_from_json_extras_keep_their_options():
         ("CUDAExecutionProvider", {"device_id": 1}),
         "CPUExecutionProvider",
     ]
+
+
+def cpu_policy_options():
+    sess_opts = ort.SessionOptions()
+    sess_opts.set_provider_selection_policy(
+        ort.OrtExecutionProviderDevicePolicy.PREFER_CPU
+    )
+    return sess_opts
+
+
+def test_providers_chosen_in_session_options_are_kept():
+    """An explicit list would make onnxruntime ignore the session options."""
+    assert BaseSession._select_providers({}, cpu_policy_options()) == []
+
+
+def test_providers_argument_wins_over_session_options():
+    kwargs = {"providers": ["CPUExecutionProvider"]}
+
+    assert BaseSession._select_providers(kwargs, cpu_policy_options()) == [
+        "CPUExecutionProvider"
+    ]
+
+
+def test_plain_session_options_still_pick_a_provider():
+    assert BaseSession._select_providers({}, ort.SessionOptions())

@@ -21,7 +21,7 @@ class BaseSession:
         """Initialize an instance of the BaseSession class."""
         self.model_name = model_name
 
-        providers = self._select_providers(kwargs)
+        providers = self._select_providers(kwargs, sess_opts)
 
         self.inner_session = ort.InferenceSession(
             str(self.__class__.download_models(*args, **kwargs)),
@@ -32,11 +32,17 @@ class BaseSession:
         self._warn_on_provider_fallback(providers)
 
     @staticmethod
-    def _select_providers(kwargs: Dict) -> List[Provider]:
+    def _select_providers(
+        kwargs: Dict, sess_opts: Optional[ort.SessionOptions] = None
+    ) -> List[Provider]:
         """Pop the caller's `providers` list, or pick the best one available.
 
         onnxruntime runs on CPU alone when no providers are passed, even when a
         GPU provider is installed, so every InferenceSession needs this list.
+
+        The exception is when `sess_opts` already chooses the providers, for
+        example with `set_provider_selection_policy()`. A list passed here
+        would override that choice, so the result is empty.
         """
         if "providers" in kwargs and isinstance(kwargs["providers"], list):
             # onnxruntime only takes (name, options) as a tuple, but JSON from
@@ -44,6 +50,11 @@ class BaseSession:
             return [
                 tuple(p) if isinstance(p, list) else p for p in kwargs.pop("providers")
             ]
+
+        # onnxruntime 1.22 has no `has_providers`.
+        has_providers = getattr(sess_opts, "has_providers", None)
+        if has_providers is not None and has_providers():
+            return []
 
         device_type = ort.get_device()
         if (
