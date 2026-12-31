@@ -1,3 +1,4 @@
+import io
 import ipaddress
 import json
 import os
@@ -14,7 +15,7 @@ import click
 import uvicorn
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from PIL import UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import PlainTextResponse, Response
 
@@ -171,6 +172,16 @@ def _parse_bgcolor(raw: Optional[str]) -> Optional[Tuple[int, int, int, int]]:
 
     r, g, b, *alpha = color
     return (r, g, b, alpha[0] if alpha else 255)
+
+
+def _is_unreadable_image(content: bytes) -> bool:
+    """Whether Pillow fails to read the pixels of `content`."""
+    try:
+        with Image.open(io.BytesIO(content)) as img:
+            img.load()
+    except (OSError, SyntaxError):  # SyntaxError: a broken PNG chunk
+        return True
+    return False
 
 
 # Largest image accepted, whether uploaded or fetched from a URL.
@@ -578,6 +589,14 @@ def s_command(
             if detail != HEIF_MISSING_MESSAGE:
                 detail = "The file is not an image or its format is not supported."
             raise HTTPException(status_code=400, detail=detail)
+        except (OSError, SyntaxError):
+            # The model can raise these too, and that is not the caller's fault.
+            if not _is_unreadable_image(content):
+                raise
+            raise HTTPException(
+                status_code=400,
+                detail="The image is damaged or its format is not supported.",
+            )
 
         return Response(cutout, media_type="image/png")
 

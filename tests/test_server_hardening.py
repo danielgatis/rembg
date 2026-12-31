@@ -321,3 +321,45 @@ def test_heic_upload_without_pillow_heif_says_what_is_missing(built):
         r = post(make_client(), heic)
     assert r.status_code == 400
     assert 'pip install "rembg[heif]"' in r.json()["detail"]
+
+
+DAMAGED_IMAGE = "The image is damaged or its format is not supported."
+
+
+def cut_in_half(image_format):
+    """An image file that opens, but ends in the middle of its pixels."""
+    buf = io.BytesIO()
+    Image.effect_noise((256, 256), 50).save(buf, image_format)
+    return buf.getvalue()[: buf.tell() // 2]
+
+
+def png_with_a_broken_chunk():
+    """Pillow raises SyntaxError, not OSError, for a chunk without a valid name."""
+    buf = io.BytesIO()
+    Image.effect_noise((512, 512), 50).save(buf, "PNG")
+    start, first, second = buf.getvalue().split(b"IDAT", 2)
+    return start + b"IDAT" + first + b"\0\0\0\0" + second
+
+
+@pytest.mark.parametrize(
+    "image",
+    [cut_in_half("PNG"), cut_in_half("JPEG"), png_with_a_broken_chunk()],
+    ids=["cut PNG", "cut JPEG", "broken PNG chunk"],
+)
+def test_upload_of_a_damaged_image_is_a_client_error(built, image):
+    r = post(make_client(), image)
+    assert r.status_code == 400
+    assert r.json() == {"detail": DAMAGED_IMAGE}
+
+
+def test_url_of_a_damaged_image_is_a_client_error(built, image_host):
+    url = image_host(cut_in_half("JPEG"), send_length=True)
+    r = make_client().get("/api/remove", params={"url": url})
+    assert r.status_code == 400
+    assert r.json() == {"detail": DAMAGED_IMAGE}
+
+
+def test_os_error_with_an_intact_image_is_a_server_error(png, built):
+    with mock.patch.object(FakeSession, "predict", side_effect=OSError("disk")) as p:
+        assert post(make_client(), png).status_code == 500
+    p.assert_called_once()
