@@ -44,6 +44,19 @@ def _is_image(path: pathlib.Path) -> bool:
         return True
 
 
+def _print(message: str) -> None:
+    """Print a message, escaping the characters that stdout cannot encode.
+
+    File names can hold any character, or bytes that are not valid text, and a
+    name that cannot be printed must not stop the batch.
+    """
+    try:
+        print(message)
+    except UnicodeEncodeError:
+        encoding = sys.stdout.encoding
+        print(message.encode(encoding, "backslashreplace").decode(encoding))
+
+
 def _billable_count(inputs: List[pathlib.Path], output: pathlib.Path) -> int:
     """Count inputs that would actually reach the model.
 
@@ -292,7 +305,7 @@ def p_command(
                 sources[each_output] = each_input
 
                 if watch:
-                    print(
+                    _print(
                         f"processed: {each_input.absolute()} -> {each_output.absolute()}"
                     )
 
@@ -304,21 +317,21 @@ def p_command(
                 # The output was written by an earlier run or by another input
                 # with the same name (in another subfolder, or with another
                 # extension). This input was not processed, so keep it.
-                print(
+                _print(
                     f"skipped: {each_input.absolute()} -> {each_output.absolute()} "
                     "already exists, input kept"
                 )
             elif sources.get(each_output, each_input) != each_input:
                 # Outputs are not sorted into subfolders, so inputs with the
                 # same name share one output and only the first gets a cutout.
-                print(
+                _print(
                     f"skipped: {each_input.absolute()} -> {each_output.absolute()} "
                     f"was already made from {sources[each_output].absolute()}"
                 )
 
         except Exception as e:
             failed.append(each_input)
-            print(f"failed: {each_input.absolute()}: {e!r}")
+            _print(f"failed: {each_input.absolute()}: {e!r}")
 
     inputs = list(input.glob("**/*"))
 
