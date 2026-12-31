@@ -115,6 +115,15 @@ CoreML compiles the model when the session is created, which takes several secon
 
 It helps `isnet-general-use` and `u2net_human_seg` when you process many images. Avoid it with `birefnet-general`: compiling it can take minutes and a lot of memory. See the [CoreML options](https://onnxruntime.ai/docs/execution-providers/CoreML-ExecutionProvider.html).
 
+### HEIC/HEIF/AVIF support (optional)
+
+Add the `heif` extra to read HEIC, HEIF, and AVIF images via `pillow-heif` (combine it with your hardware backend):
+
+```bash
+pip install "rembg[cpu,heif]" # for library
+pip install "rembg[cpu,cli,heif]" # for library + cli
+```
+
 ## Usage as a CLI
 
 After installation, you can use rembg by typing `rembg` in your terminal.

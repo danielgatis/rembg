@@ -33,6 +33,13 @@ removes the background of images. Besides this command line interface, it can
 be used as a Python library, an HTTP server or a Docker container.
 .PP
 A model is downloaded the first time it is used. Cutouts are written as PNG.
+.PP
+HEIC, HEIF and AVIF inputs require the optional
+.B heif
+extra
+.RB ( rembg[heif] ),
+which installs
+.BR pillow\-heif .
 .SH COMMANDS
 .TP
 .B i

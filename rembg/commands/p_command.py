@@ -21,7 +21,7 @@ from ..session_factory import new_session
 from ..sessions import sessions, sessions_names
 
 
-def _is_image(path: pathlib.Path) -> bool:
+def _is_image(path: pathlib.Path, *, warn: bool = True) -> bool:
     """Whether Pillow recognises `path` as an image, reading only its header.
 
     Files Pillow cannot identify or read are skipped. Any other error (a
@@ -33,8 +33,8 @@ def _is_image(path: pathlib.Path) -> bool:
         with Image.open(path):
             return True
     except UnidentifiedImageError:
-        if not heif_ready and is_heif_extension(path.name):
-            click.echo(
+        if warn and not heif_ready and is_heif_extension(path.name):
+            _print(
                 f"warning: skipping '{path.name}' — {HEIF_MISSING_MESSAGE}", err=True
             )
         return False
@@ -44,17 +44,21 @@ def _is_image(path: pathlib.Path) -> bool:
         return True
 
 
-def _print(message: str) -> None:
-    """Print a message, escaping the characters that stdout cannot encode.
+def _print(message: str, *, err: bool = False) -> None:
+    """Print a message, escaping the characters that the stream cannot encode.
 
     File names can hold any character, or bytes that are not valid text, and a
     name that cannot be printed must not stop the batch.
     """
+    stream = sys.stderr if err else sys.stdout
     try:
-        print(message)
+        print(message, file=stream)
     except UnicodeEncodeError:
-        encoding = sys.stdout.encoding
-        print(message.encode(encoding, "backslashreplace").decode(encoding))
+        encoding = stream.encoding
+        print(
+            message.encode(encoding, "backslashreplace").decode(encoding),
+            file=stream,
+        )
 
 
 def _billable_count(inputs: list[pathlib.Path], output: pathlib.Path) -> int:
@@ -68,7 +72,7 @@ def _billable_count(inputs: list[pathlib.Path], output: pathlib.Path) -> int:
     for each_input in inputs:
         if each_input.is_dir():
             continue
-        if not _is_image(each_input):
+        if not _is_image(each_input, warn=False):
             continue
         if (output / each_input.name).with_suffix(".png").exists():
             continue
