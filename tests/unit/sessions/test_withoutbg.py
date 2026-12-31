@@ -57,11 +57,11 @@ def test_predict_rejects_oversized_upload(monkeypatch):
                 b"x" * (MAX_UPLOAD_BYTES + 1)
             ),
         ),
-        patch("rembg.sessions.withoutbg.request.urlopen") as mock_urlopen,
+        patch("rembg.download._open") as mock_open,
     ):
         with pytest.raises(ValueError, match="20 MB limit"):
             session.predict(img)
-        mock_urlopen.assert_not_called()
+        mock_open.assert_not_called()
 
 
 def test_predict_returns_mask_matching_input_size(monkeypatch):
@@ -77,16 +77,14 @@ def test_predict_returns_mask_matching_input_size(monkeypatch):
     mock_resp.__enter__.return_value = mock_resp
     mock_resp.__exit__.return_value = False
 
-    with patch(
-        "rembg.sessions.withoutbg.request.urlopen", return_value=mock_resp
-    ) as mock_urlopen:
+    with patch("rembg.download._open", return_value=mock_resp) as mock_open:
         masks = session.predict(img)
 
     assert len(masks) == 1
     assert masks[0].mode == "L"
     assert masks[0].size == img.size
 
-    req = mock_urlopen.call_args[0][0]
+    req = mock_open.call_args[0][0]
     assert req.get_header("X-api-key") == "sk_test"
     assert "multipart/form-data" in req.get_header("Content-type")
     assert b'name="file"' in req.data
@@ -105,13 +103,11 @@ def test_predict_accepts_cmyk_input(monkeypatch):
     mock_resp.__enter__.return_value = mock_resp
     mock_resp.__exit__.return_value = False
 
-    with patch(
-        "rembg.sessions.withoutbg.request.urlopen", return_value=mock_resp
-    ) as mock_urlopen:
+    with patch("rembg.download._open", return_value=mock_resp) as mock_open:
         masks = session.predict(img)
 
     assert masks[0].size == img.size
-    assert b"\x89PNG" in mock_urlopen.call_args[0][0].data
+    assert b"\x89PNG" in mock_open.call_args[0][0].data
 
 
 def test_predict_http_error_raises(monkeypatch):
@@ -128,7 +124,7 @@ def test_predict_http_error_raises(monkeypatch):
     )
 
     with (
-        patch("rembg.sessions.withoutbg.request.urlopen", side_effect=http_error),
+        patch("rembg.download._open", side_effect=http_error),
         pytest.raises(RuntimeError, match="Invalid API Key"),
     ):
         session.predict(img)

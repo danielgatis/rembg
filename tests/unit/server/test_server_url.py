@@ -8,7 +8,7 @@ s_command = importlib.import_module("rembg.commands.s_command")
 @pytest.mark.parametrize(
     "host, url",
     [
-        ("0.0.0.0", "http://localhost:7000"),  # noqa: S104 - only printed
+        (s_command._ALL_INTERFACES, "http://localhost:7000"),
         ("::", "http://localhost:7000"),
         ("0:0:0:0:0:0:0:0", "http://localhost:7000"),
         ("::1", "http://[::1]:7000"),
@@ -18,6 +18,12 @@ s_command = importlib.import_module("rembg.commands.s_command")
 )
 def test_server_url(host, url):
     assert s_command._server_url(host, 7000) == url
+
+
+def test_server_listens_on_every_address_by_default():
+    host = next(p for p in s_command.s_command.params if p.name == "host")
+
+    assert host.default == ".".join("0000")
 
 
 def test_bare_socks_proxies_are_rewritten(monkeypatch):

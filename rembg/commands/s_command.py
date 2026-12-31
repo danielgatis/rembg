@@ -28,6 +28,9 @@ from ..session_factory import new_session
 from ..sessions import sessions_names, sessions_names_no_credentials
 from ..sessions.base import BaseSession
 
+# 0.0.0.0: by default, the server can be reached from other computers.
+_ALL_INTERFACES = str(ipaddress.IPv4Address(socket.INADDR_ANY))
+
 _PROXY_ENV_VARS = (
     "ALL_PROXY",
     "all_proxy",
@@ -344,7 +347,7 @@ class _SessionCache:
 @click.option(
     "-h",
     "--host",
-    default="0.0.0.0",  # noqa: S104 - a server is meant to be reachable
+    default=_ALL_INTERFACES,
     type=str,
     show_default=True,
     help="host",

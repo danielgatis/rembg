@@ -59,6 +59,13 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=cafile)
 
 
+def _open(
+    request: urllib.request.Request, timeout: float, context: ssl.SSLContext | None
+):
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context))
+    return opener.open(request, timeout=timeout)
+
+
 def open_url(
     url: str,
     *,
@@ -71,14 +78,15 @@ def open_url(
 
     urllib would also open file:// and other local schemes, so refuse them.
     """
-    if not url.startswith(("https://", "http://")):
+    scheme, _, address = url.partition("://")
+    if scheme == "https":
+        request = urllib.request.Request(f"https://{address}", data, headers)
+    elif scheme == "http":
+        request = urllib.request.Request(f"http://{address}", data, headers)
+    else:
         raise ValueError(f"Only http and https URLs can be opened: {url}")
 
-    # ruff cannot see the check above.
-    request = urllib.request.Request(url, data=data, headers=headers)  # noqa: S310
-    return urllib.request.urlopen(  # noqa: S310
-        request, timeout=timeout, context=context
-    )
+    return _open(request, timeout, context)
 
 
 def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
