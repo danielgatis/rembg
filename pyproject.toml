@@ -95,8 +95,11 @@ pattern = "^v(?P<base>\\d+\\.\\d+\\.\\d+)"
 [tool.hatch.build.targets.wheel]
 packages = ["rembg"]
 
+[tool.hatch.build.targets.wheel.shared-data]
+"man/rembg.1" = "share/man/man1/rembg.1"
+
 [tool.hatch.build.targets.sdist]
-only-include = ["rembg"]
+only-include = ["rembg", "man"] # The wheel is built from the sdist.
 
 [tool.ruff]
 target-version = "py312"

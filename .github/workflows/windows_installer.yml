@@ -31,17 +31,17 @@ jobs:
       - uses: actions/setup-python@v7
       - uses: actions/checkout@v7
       - shell: pwsh
-        run: ./_build-exe.ps1 ${{ matrix.build_args }}
+        run: ./packaging/windows/build-exe.ps1 ${{ matrix.build_args }}
       - name: Compile CPU Installer
         uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
-          path: _setup-cpu.iss
+          path: packaging/windows/setup-cpu.iss
           options: /O+
       - name: Compile GPU Installer
         if: matrix.arch == 'x64'
         uses: Minionguyjpro/Inno-Setup-Action@v1.3.0
         with:
-          path: _setup-gpu.iss
+          path: packaging/windows/setup-gpu.iss
           options: /O+
       - name: Upload installers as workflow artifacts
         uses: actions/upload-artifact@v7

@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="logo.png" alt="Rembg Logo" width="600" />
+  <img src="docs/images/logo.png" alt="Rembg Logo" width="600" />
 </p>
 
 <div align="center">
@@ -8,7 +8,7 @@
     <a href="https://img.shields.io/badge/License-MIT-blue.svg"><img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="License" /></a>
     <a href="https://huggingface.co/spaces/KenjieDec/RemBG"><img src="https://img.shields.io/badge/🤗%20Hugging%20Face-Spaces-blue" alt="Hugging Face Spaces" /></a>
     <a href="https://bgremoval.streamlit.app/"><img src="https://img.shields.io/badge/🎈%20Streamlit%20Community-Cloud-blue" alt="Streamlit App" /></a>
-    <a href="https://colab.research.google.com/github/danielgatis/rembg/blob/main/rembg.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab" /></a>
+    <a href="https://colab.research.google.com/github/danielgatis/rembg/blob/main/docs/rembg.ipynb"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open in Colab" /></a>
     <a href="https://repomapr.com/danielgatis/rembg"><img src="https://img.shields.io/badge/RepoMapr-View_Interactive_Diagram-blue?style=flat&logo=github" alt="RepoMapr" /></a>
   </div>
 </div>
@@ -66,7 +66,7 @@ pip install "rembg[cpu,cli]" # for library + cli
 First, check if your system supports `onnxruntime-gpu` by visiting [onnxruntime.ai](https://onnxruntime.ai/getting-started) and reviewing the installation matrix.
 
 <p style="display: flex;align-items: center;justify-content: center;">
-  <img alt="onnxruntime-installation-matrix" src="./onnxruntime-installation-matrix.png" width="400" />
+  <img alt="onnxruntime-installation-matrix" src="docs/images/onnxruntime-installation-matrix.png" width="400" />
 </p>
 
 If your system is compatible, run:
@@ -408,7 +408,7 @@ with open('input.png', 'rb') as i:
         o.write(output)
 ```
 
-For more examples, see the [examples](USAGE.md) page.
+For more examples, see the [examples](docs/USAGE.md) page.
 
 ## Choosing an edge mode
 
@@ -523,19 +523,33 @@ Replace the `rembg` command with `docker run danielgatis/rembg`:
 docker run -v .:/data danielgatis/rembg i /data/input.png /data/output.png
 ```
 
+To build the image yourself, run this from the root of the repository:
+
+```shell
+docker build -t rembg -f docker/Dockerfile.cpu .
+```
+
+To start the HTTP server on port 7000 with Docker Compose:
+
+```shell
+docker compose --project-directory . -f docker/docker-compose.yml up
+```
+
+Set `PUBLIC_PORT` and `REPLICAS_COUNT` in a `.env` file in the root to change the port mapping and the number of replicas.
+
 ### NVIDIA CUDA GPU Acceleration
 
 **Requirements:** Your host must have the [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) installed.
 
 CUDA acceleration requires `cudnn-devel`, so you need to build the Docker image yourself. See [#668](https://github.com/danielgatis/rembg/issues/668#issuecomment-2689914205) for details.
 
-**Build the image:**
+**Build the image** from the root of the repository:
 
 ```shell
-docker build -t rembg-nvidia-cuda-cudnn-gpu -f Dockerfile_nvidia_cuda_cudnn_gpu .
+docker build -t rembg-nvidia-cuda-cudnn-gpu -f docker/Dockerfile.gpu .
 ```
 
-> **Note:** This image requires ~11GB of disk space (CPU version is ~1.6GB). Models are not included.
+> **Note:** This image requires ~11GB of disk space (CPU version is ~1.6GB). Only the default model, `bria-rmbg`, is included.
 
 **Run the container:**
 
@@ -661,6 +675,20 @@ uv run --no-sync mypy
 To run ruff on every commit, install [pre-commit](https://pre-commit.com) and run `pre-commit install`.
 
 After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
+
+### Repository layout
+
+| Path | Contents |
+| --- | --- |
+| `rembg/` | The Python package |
+| `tests/` | Unit and integration tests |
+| `docs/` | Usage guide, Colab notebook and images |
+| `examples/` | Sample inputs and their cutouts |
+| `docker/` | CPU and GPU Dockerfiles and the Compose file |
+| `packaging/windows/` | PyInstaller spec and Inno Setup scripts of the Windows installers |
+| `man/` | Manual page of the CLI |
+
+To build the Windows executables, run `./packaging/windows/build-exe.ps1` from the root of the repository in PowerShell. Add `-CpuOnly` to skip the GPU build.
 
 ## Support
 

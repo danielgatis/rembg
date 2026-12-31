@@ -1,20 +1,303 @@
-.TH REMBG 1 "Januar 2026" "2.0.72" "User Commands"
+.TH REMBG 1 2026-12-31 "rembg" "User Commands"
 .SH NAME
-rembg \- tool to remove background from images
+rembg \- remove the background of images
 .SH SYNOPSIS
 .B rembg
-[OPTIONS] COMMAND [ARGS]...
+.RB [ \-\-version ]
+.RB [ \-\-help ]
+.br
+.B rembg i
+.RI [ OPTIONS ]
+.RI [ INPUT ]
+.RI [ OUTPUT ]
+.br
+.B rembg p
+.RI [ OPTIONS ]
+.I INPUT OUTPUT
+.br
+.B rembg b
+.RI [ OPTIONS ]
+.I IMAGE_WIDTH IMAGE_HEIGHT
+.br
+.B rembg s
+.RI [ OPTIONS ]
+.br
+.B rembg d
+.RI [ MODELS ]...
+.br
+.B rembg m
+.RI [ OPTIONS ]
 .SH DESCRIPTION
 .B rembg
-is a tool to remove images background.
+removes the background of images. Besides this command line interface, it can
+be used as a Python library, an HTTP server or a Docker container.
 .PP
-It works as a command line interface and a library.
+A model is downloaded the first time it is used. Cutouts are written as PNG.
+.SH COMMANDS
+.TP
+.B i
+Process one file. Without
+.IR INPUT ,
+the image is read from standard input when that is not a terminal. Without
+.IR OUTPUT ,
+the cutout is written next to the input with the suffix
+.IR .out.png ,
+or to standard output when that is not a terminal or the image came from
+standard input.
+.TP
+.B p
+Process every image of the folder
+.IR INPUT ,
+including its subfolders, and write the cutouts to the folder
+.IR OUTPUT .
+Cutouts are not sorted into subfolders, and an output that already exists is
+not written again. Files that are not images are ignored.
+.TP
+.B b
+Read raw RGB24 frames of the given size from standard input, such as those
+written by
+.BR ffmpeg (1),
+and write each cutout to standard output or to numbered files.
+.TP
+.B s
+Start an HTTP server with a web interface. The API is documented at
+.IR /api .
+.TP
+.B d
+Download the given models, or all of them when none is given.
+.TP
+.B m
+Copy models from the legacy directory
+.I ~/.u2net
+to the current layout.
 .SH OPTIONS
+.SS General options
 .TP
 .BR \-\-version
 Show the version and exit.
 .TP
 .BR \-\-help
-Show this message and exit.
+Show a help message and exit. Every command accepts it too.
+.SS Options of i, p and b
+.TP
+.BR \-m ", " \-\-model " " \fINAME\fR
+Model to use, see
+.BR MODELS .
+Default:
+.BR bria\-rmbg .
+.TP
+.BR \-a ", " \-\-alpha\-matting
+Refine the edges with alpha matting.
+.TP
+.BR \-af ", " \-\-alpha\-matting\-foreground\-threshold " " \fIN\fR
+Foreground threshold of the trimap. Default: 240.
+.TP
+.BR \-ab ", " \-\-alpha\-matting\-background\-threshold " " \fIN\fR
+Background threshold of the trimap. Default: 10.
+.TP
+.BR \-ae ", " \-\-alpha\-matting\-erode\-size " " \fIN\fR
+Erode size. Default: 10.
+.TP
+.BR \-om ", " \-\-only\-mask
+Output only the mask.
+.TP
+.BR \-ppm ", " \-\-post\-process\-mask
+Post process the mask.
+.TP
+.BR \-dc ", " \-\-decontaminate
+Remove the background color fringing left on soft edges. Not available in
+.BR b .
+.TP
+.BR \-vm ", " \-\-vitmatte
+Refine the edges with ViTMatte, recovering more fine detail than
+.BR \-a .
+.TP
+.BR \-bgc ", " \-\-bgcolor " " \fIR\ G\ B\ A\fR
+Replace the removed background with this color. Default: 0 0 0 0.
+.TP
+.BR \-x ", " \-\-extras " " \fIJSON\fR
+Extra parameters of the model, as a JSON object.
+.SS Options of p
+.TP
+.BR \-w ", " \-\-watch
+Keep running and process images as they are added or changed. Create a file named
+.I stop.txt
+in the input folder to stop.
+.TP
+.BR \-d ", " \-\-delete_input
+Delete each input file after processing it.
+.TP
+.B \-\-accept\-usage\-cost
+Proceed without confirming for models that bill per image.
+.SS Options of b
+.TP
+.BR \-o ", " \-\-output_specifier " " \fIFORMAT\fR
+Printf-style name of the output files, such as
+.IR output\-%d.png .
+Without it, the cutouts are written to standard output.
+.SS Options of s
+.TP
+.BR \-p ", " \-\-port " " \fIPORT\fR
+Port to listen on. Default: 7000.
+.TP
+.BR \-h ", " \-\-host " " \fIHOST\fR
+Address to listen on. Default: 0.0.0.0, all interfaces.
+.TP
+.BR \-l ", " \-\-log_level " " \fILEVEL\fR
+Log level. Default: info.
+.TP
+.BR \-t ", " \-\-threads " " \fIN\fR
+Number of worker threads.
+.TP
+.B \-\-no\-ui
+Disable the web interface, which reduces idle CPU usage.
+.TP
+.B \-\-allow\-remote\-models
+Also serve cloud models. Requests without their own
+.I api_key
+are billed to the API keys in the environment of the server.
+.TP
+.BR \-\-max\-sessions " " \fIN\fR
+Maximum number of models kept loaded in memory. Default: 8.
+.SS Options of m
+.TP
+.B \-\-dry\-run
+Show what would happen without touching any file.
+.TP
+.B \-\-delete\-source
+Remove each file from the legacy directory once it is copied.
+.TP
+.B \-\-clean\-orphans
+Also delete leftover temporary files of interrupted downloads.
+.SH MODELS
+.TP
+General use
+.BR bria\-rmbg " (default), " birefnet\-general ", " birefnet\-general\-lite ,
+.BR birefnet\-general\-fp16 ", " birefnet\-dynamic ", " birefnet\-massive ,
+.BR ben3 ", " isnet\-general\-use ", " u2net ", " u2netp ", " silueta
+.TP
+Specialized
+.BR birefnet\-portrait ", " birefnet\-dis ", " birefnet\-hrsod ,
+.BR birefnet\-cod ", " isnet\-anime ", " u2net_human_seg ", " u2net_cloth_seg ,
+.B sam
+.TP
+Your own model file
+.BR u2net_custom ", " dis_custom ", " ben_custom .
+Pass its path as
+.I model_path
+with
+.BR \-x .
+It must be inside
+.I ~/.rembg
+or
+.IR ~/.u2net .
+.TP
+Cloud services
+.BR withoutbg ", " atlascloud .
+Images are sent to the servers of the service, and an API key is required.
+.PP
+Each model has its own license, and some restrict commercial use.
+.SH EXIT STATUS
+.TP
+.B 0
+Success.
+.TP
+.B 1
+An error occurred.
+.B p
+also returns it when any image failed, except with
+.BR \-\-watch .
+.TP
+.B 2
+The command line is invalid.
+.SH ENVIRONMENT
+.TP
+.B REMBG_HOME
+Directory of the models. Default:
+.IR $XDG_DATA_HOME/rembg ,
+or
+.I ~/.rembg
+when
+.B XDG_DATA_HOME
+is not set.
+.TP
+.B XDG_DATA_HOME
+Base directory used when
+.B REMBG_HOME
+is not set.
+.TP
+.B U2NET_HOME
+Deprecated. Takes precedence over
+.B REMBG_HOME
+when set.
+.TP
+.B MODEL_CHECKSUM_DISABLED
+When set, the hash of downloaded models is not verified.
+.TP
+.B OMP_NUM_THREADS
+Number of threads used by ONNX Runtime.
+.TP
+.B WITHOUTBG_API_KEY
+API key of the
+.B withoutbg
+model.
+.TP
+.B ATLASCLOUD_API_KEY
+API key of the
+.B atlascloud
+model.
+.TP
+.B ATLASCLOUD_MODEL
+Atlas Cloud model used by
+.BR atlascloud .
+.SH FILES
+.TP
+.I ~/.rembg/models/NAME/
+Files of the model
+.IR NAME .
+.TP
+.I ~/.u2net/
+Legacy directory of the models. It is still read.
+.SH EXAMPLES
+Remove the background of one image:
+.PP
+.RS
+.nf
+rembg i input.png output.png
+.fi
+.RE
+.PP
+Use another model, with alpha matting:
+.PP
+.RS
+.nf
+rembg i \-m u2net \-a input.png output.png
+.fi
+.RE
+.PP
+Process a folder and keep watching it:
+.PP
+.RS
+.nf
+rembg p \-w input/ output/
+.fi
+.RE
+.PP
+Process the frames of a video:
+.PP
+.RS
+.nf
+ffmpeg \-i input.mp4 \-an \-f rawvideo \-pix_fmt rgb24 pipe:1 | \e
+    rembg b 1280 720 \-o output\-%03d.png
+.fi
+.RE
+.PP
+Start the HTTP server on this machine only:
+.PP
+.RS
+.nf
+rembg s \-h 127.0.0.1 \-p 7000
+.fi
+.RE
 .SH SEE ALSO
-Full documentation at: <https://github.com/danielgatis/rembg>
+Full documentation: <https://github.com/danielgatis/rembg>

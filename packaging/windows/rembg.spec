@@ -1,5 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
+import os
+
 from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs
+
+# SPECPATH is the directory of this file, set by PyInstaller.
+ROOT = os.path.abspath(os.path.join(SPECPATH, '..', '..'))
 
 datas = []
 datas += collect_data_files('gradio_client')
@@ -19,8 +24,8 @@ except Exception:
     pass
 
 a = Analysis(
-    ['rembg.py'],
-    pathex=[],
+    ['entrypoint.py'],
+    pathex=[ROOT],
     binaries=binaries,
     datas=datas,
     hiddenimports=[
