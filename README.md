@@ -532,10 +532,10 @@ docker build -t rembg -f docker/Dockerfile.cpu .
 To start the HTTP server on port 7000 with Docker Compose:
 
 ```shell
-docker compose -f docker/docker-compose.yml up
+docker compose --project-directory . -f docker/docker-compose.yml up
 ```
 
-Set `PUBLIC_PORT` and `REPLICAS_COUNT` in `docker/.env` to change the port mapping and the number of replicas.
+Set `PUBLIC_PORT` and `REPLICAS_COUNT` in a `.env` file in the root to change the port mapping and the number of replicas.
 
 ### NVIDIA CUDA GPU Acceleration
 
