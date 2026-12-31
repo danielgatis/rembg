@@ -7,19 +7,16 @@ import pytest
 from gradio.data_classes import ImageData
 from PIL import Image
 
+from helpers import FullMaskSession
+
 s_command = importlib.import_module("rembg.commands.s_command")
-
-
-class FakeSession:
-    def predict(self, img, *args, **kwargs):
-        return [Image.new("L", img.size, 255)]
 
 
 @pytest.fixture
 def remove_in_ui(monkeypatch):
     """Send a file through the UI's input component and its handler."""
     captured = {}
-    monkeypatch.setattr(s_command, "new_session", lambda *a, **kw: FakeSession())
+    monkeypatch.setattr(s_command, "new_session", lambda *a, **kw: FullMaskSession())
     monkeypatch.setattr(
         gr, "mount_gradio_app", lambda app, ui, path: captured.update(ui=ui)
     )

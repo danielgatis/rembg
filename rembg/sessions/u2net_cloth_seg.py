@@ -1,5 +1,5 @@
 import os
-from typing import List
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -70,14 +70,18 @@ palette4 = [
 
 
 class Unet2ClothSession(BaseSession):
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the cloth category of an image.
 
-        This method takes an image as input and predicts the cloth category of the image.
+        This method takes an image as input and predicts the cloth category of the
+        image.
         The method uses the inner_session to make predictions using a pre-trained model.
-        The predicted mask is then converted to an image and resized to match the size of the input image.
-        Depending on the cloth category specified in the method arguments, the method applies different color palettes to the mask and appends the resulting images to a list.
+        The predicted mask is then converted to an image and resized to match the size
+        of the input image.
+        Depending on the cloth category specified in the method arguments, the method
+        applies different color palettes to the mask and appends the resulting images to
+        a list.
 
         Parameters:
             img (PILImage): The input image.
@@ -105,7 +109,7 @@ class Unet2ClothSession(BaseSession):
 
         cloth_category = kwargs.get("cc") or kwargs.get("cloth_category")
 
-        def category_mask(palette: List[int]) -> PILImage:
+        def category_mask(palette: list[int]) -> PILImage:
             # Each palette entry has equal R, G and B values. Map the labels
             # directly to luminance without a full-size RGB intermediate.
             levels = palette[::3]
@@ -122,7 +126,7 @@ class Unet2ClothSession(BaseSession):
         return [category_mask(p) for p in (palette1, palette2, palette3)]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         fname = f"{cls.name(*args, **kwargs)}.onnx"
         existing = cls.resolve_existing(fname, *args, **kwargs)
         if existing is not None:
@@ -143,5 +147,5 @@ class Unet2ClothSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         return "u2net_cloth_seg"

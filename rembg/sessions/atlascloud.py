@@ -1,15 +1,18 @@
 import base64
+import contextlib
 import io
 import json
 import os
 import time
-from typing import List, Optional
-from urllib import error, request
+from typing import Any
+from urllib import error
 from urllib.parse import urlparse
 
+import onnxruntime as ort
 from PIL import Image
 from PIL.Image import Image as PILImage
 
+from .. import download
 from .base import BaseSession
 
 API_BASE = "https://api.atlascloud.ai"
@@ -37,7 +40,13 @@ USER_AGENT = f"rembg/{_VERSION}"
 class AtlasCloudSession(BaseSession):
     """Session that removes backgrounds via the Atlas Cloud API."""
 
-    def __init__(self, model_name: str, sess_opts, *args, **kwargs):
+    def __init__(
+        self,
+        model_name: str,
+        sess_opts: ort.SessionOptions | None,
+        *args: Any,
+        **kwargs: Any,
+    ) -> None:
         """
         Initialize an AtlasCloudSession.
 
@@ -68,32 +77,32 @@ class AtlasCloudSession(BaseSession):
         self.timeout = kwargs.get("timeout", DEFAULT_TIMEOUT)
         self.poll_timeout = kwargs.get("poll_timeout", POLL_TIMEOUT)
 
-    def _headers(self) -> dict:
+    def _headers(self) -> dict[str, str]:
         return {
             "Authorization": f"Bearer {self.api_key}",
             "User-Agent": USER_AGENT,
         }
 
-    def _request_json(self, url: str, data: Optional[bytes] = None) -> dict:
+    def _request_json(self, url: str, data: bytes | None = None) -> dict[str, Any]:
         headers = self._headers()
         if data is not None:
             headers["Content-Type"] = "application/json"
-        req = request.Request(url, data=data, headers=headers)
 
         try:
-            with request.urlopen(req, timeout=self.timeout) as resp:
-                return json.loads(resp.read().decode("utf-8"))
+            with download.open_url(
+                url, data=data, headers=headers, timeout=self.timeout
+            ) as resp:
+                payload: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
+                return payload
         except error.HTTPError as e:
             detail = e.read().decode("utf-8", errors="replace")
-            try:
+            with contextlib.suppress(json.JSONDecodeError, AttributeError):
                 detail = json.loads(detail).get("message", detail) or detail
-            except (json.JSONDecodeError, AttributeError):
-                pass
             raise RuntimeError(f"atlascloud API error ({e.code}): {detail}") from e
         except error.URLError as e:
             raise RuntimeError(f"atlascloud API request failed: {e.reason}") from e
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the alpha mask for the input image via the Atlas Cloud API.
 
@@ -124,7 +133,8 @@ class AtlasCloudSession(BaseSession):
 
         if len(image_bytes) > MAX_UPLOAD_BYTES:
             raise ValueError(
-                f"atlascloud upload exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
+                "atlascloud upload exceeds the "
+                f"{MAX_UPLOAD_BYTES // (1024 * 1024)} MB limit "
                 f"({len(image_bytes)} bytes after PNG encode). "
                 "Resize or compress the image and try again."
             )
@@ -157,7 +167,7 @@ class AtlasCloudSession(BaseSession):
 
         return [mask]
 
-    def _poll(self, request_id: str) -> List[str]:
+    def _poll(self, request_id: str) -> list[str]:
         """Poll a prediction until it produces outputs, or fails, or times out."""
         deadline = time.monotonic() + self.poll_timeout
 
@@ -165,7 +175,7 @@ class AtlasCloudSession(BaseSession):
             result = (
                 self._request_json(f"{PREDICTION_URL}/{request_id}").get("data") or {}
             )
-            outputs = result.get("outputs")
+            outputs: list[str] | None = result.get("outputs")
             if outputs:
                 return outputs
 
@@ -191,10 +201,12 @@ class AtlasCloudSession(BaseSession):
         if urlparse(url).scheme != "https":
             raise RuntimeError(f"atlascloud returned a non-https output URL: {url}")
 
-        req = request.Request(url, headers={"User-Agent": USER_AGENT})
         try:
-            with request.urlopen(req, timeout=self.timeout) as resp:
-                return resp.read()
+            with download.open_url(
+                url, headers={"User-Agent": USER_AGENT}, timeout=self.timeout
+            ) as resp:
+                content: bytes = resp.read()
+                return content
         except error.HTTPError as e:
             raise RuntimeError(
                 f"atlascloud output download failed ({e.code}): {url}"
@@ -203,26 +215,26 @@ class AtlasCloudSession(BaseSession):
             raise RuntimeError(f"atlascloud output download failed: {e.reason}") from e
 
     @classmethod
-    def is_local(cls, *args, **kwargs) -> bool:
+    def is_local(cls, *args: Any, **kwargs: Any) -> bool:
         """Inference runs on Atlas Cloud's servers, not this machine."""
         return False
 
     @classmethod
-    def requires_credentials(cls, *args, **kwargs) -> bool:
+    def requires_credentials(cls, *args: Any, **kwargs: Any) -> bool:
         """Construction needs an API key (api_key= or ATLASCLOUD_API_KEY)."""
         return True
 
     @classmethod
-    def has_usage_cost(cls, *args, **kwargs) -> bool:
+    def has_usage_cost(cls, *args: Any, **kwargs: Any) -> bool:
         """Each prediction bills against the Atlas Cloud API key."""
         return True
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """No local model to download for the Atlas Cloud API."""
         return ""
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """Return the session name."""
         return "atlascloud"

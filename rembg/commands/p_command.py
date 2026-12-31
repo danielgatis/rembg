@@ -3,7 +3,7 @@ import pathlib
 import sys
 import threading
 import time
-from typing import Dict, List, Union, cast
+from typing import Any, cast
 
 import click
 from PIL import Image, UnidentifiedImageError
@@ -57,7 +57,7 @@ def _print(message: str) -> None:
         print(message.encode(encoding, "backslashreplace").decode(encoding))
 
 
-def _billable_count(inputs: List[pathlib.Path], output: pathlib.Path) -> int:
+def _billable_count(inputs: list[pathlib.Path], output: pathlib.Path) -> int:
     """Count inputs that would actually reach the model.
 
     Mirrors the skips in `process`: directories, non-images, and inputs whose
@@ -78,7 +78,7 @@ def _billable_count(inputs: List[pathlib.Path], output: pathlib.Path) -> int:
 
 def _confirm_usage_cost(
     model: str,
-    inputs: List[pathlib.Path],
+    inputs: list[pathlib.Path],
     output: pathlib.Path,
     watch: bool,
     accept_usage_cost: bool,
@@ -120,7 +120,7 @@ def _confirm_usage_cost(
         raise click.Abort()
 
 
-@click.command(  # type: ignore
+@click.command(
     name="p",
     help="for a folder as input",
 )
@@ -252,16 +252,21 @@ def p_command(
     watch: bool,
     delete_input: bool,
     accept_usage_cost: bool,
-    **kwargs,
+    **kwargs: Any,
 ) -> None:
     """
-    Command-line interface (CLI) program for performing background removal on images in a folder.
+    Command-line interface (CLI) program for performing background removal on images in
+    a folder.
 
-    This program takes a folder as input and uses a specified model to remove the background from the images in the folder.
-    It provides various options for configuration, such as choosing the model, enabling alpha matting, setting trimap thresholds, erode size, etc.
+    This program takes a folder as input and uses a specified model to remove the
+    background from the images in the folder.
+    It provides various options for configuration, such as choosing the model, enabling
+    alpha matting, setting trimap thresholds, erode size, etc.
     Additional options include outputting only the mask and post-processing the mask.
-    The program can also watch the input folder for changes and automatically process new images.
-    The resulting images with the background removed are saved in the specified output folder.
+    The program can also watch the input folder for changes and automatically process
+    new images.
+    The resulting images with the background removed are saved in the specified output
+    folder.
 
     Parameters:
         model (str): The name of the model to use for background removal.
@@ -270,7 +275,8 @@ def p_command(
         output (pathlib.Path): The path to the output folder.
         watch (bool): Whether to watch the input folder for changes.
         delete_input (bool): Whether to delete the input file after processing.
-        accept_usage_cost (bool): Proceed without confirming for models that bill per image.
+        accept_usage_cost (bool): Proceed without confirming for models that bill per
+            image.
         **kwargs: Additional keyword arguments.
 
     Returns:
@@ -279,13 +285,13 @@ def p_command(
     if extras:
         try:
             kwargs.update(json.loads(extras))
-        except Exception:
-            raise click.BadParameter("extras must be a valid JSON string")
+        except Exception as e:
+            raise click.BadParameter("extras must be a valid JSON string") from e
 
     session = new_session(model, **kwargs)
     # Which input each output of this run was made from.
-    sources: Dict[pathlib.Path, pathlib.Path] = {}
-    failed: List[pathlib.Path] = []
+    sources: dict[pathlib.Path, pathlib.Path] = {}
+    failed: list[pathlib.Path] = []
 
     def process(each_input: pathlib.Path) -> None:
         try:
@@ -306,7 +312,8 @@ def p_command(
 
                 if watch:
                     _print(
-                        f"processed: {each_input.absolute()} -> {each_output.absolute()}"
+                        f"processed: {each_input.absolute()} -> "
+                        f"{each_output.absolute()}"
                     )
 
                 if delete_input:
@@ -370,9 +377,7 @@ def p_command(
                 # After a rename the old path no longer exists.
                 self._handle(event, event.dest_path)
 
-            def _handle(
-                self, event: FileSystemEvent, event_path: Union[str, bytes]
-            ) -> None:
+            def _handle(self, event: FileSystemEvent, event_path: str | bytes) -> None:
                 if event.is_directory or not event_path:
                     return
 

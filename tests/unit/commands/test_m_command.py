@@ -161,16 +161,16 @@ def test_interrupted_sam_blob_is_written_again(monkeypatch, tmp_path):
 
     class FullDisk:
         def __init__(self, path):
-            self.file = builtins.open(path, "wb")
+            self.path = path
 
         def __enter__(self):
             return self
 
         def __exit__(self, *exc):
-            self.file.close()
+            return None
 
         def write(self, data):
-            self.file.write(data[:1])
+            Path(self.path).write_bytes(data[:1])
             raise disk_full()
 
     def failing_open(path, mode="r"):

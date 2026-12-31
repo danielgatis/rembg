@@ -1,7 +1,7 @@
 import json
 import pathlib
 import sys
-from typing import IO
+from typing import IO, Any, cast
 
 import click
 
@@ -10,7 +10,7 @@ from ..session_factory import new_session
 from ..sessions import sessions_names
 
 
-@click.command(  # type: ignore
+@click.command(
     name="i",
     help="for a file as input",
 )
@@ -99,18 +99,24 @@ from ..sessions import sessions_names
     default=None,
     type=click.File("wb", lazy=True),
 )
-def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
+def i_command(
+    model: str, extras: str, input: IO[bytes], output: IO[bytes], **kwargs: Any
+) -> None:
     """
-    Click command line interface function to process an input file based on the provided options.
+    Click command line interface function to process an input file based on the provided
+    options.
 
-    This function is the entry point for the CLI program. It reads an input file, applies image processing operations based on the provided options, and writes the output to a file.
+    This function is the entry point for the CLI program. It reads an input file,
+    applies image processing operations based on the provided options, and writes the
+    output to a file.
 
     Parameters:
         model (str): The name of the model to use for image processing.
         extras (str): Additional options in JSON format.
         input: The input file to process.
         output: The output file to write the processed image to.
-        **kwargs: Additional keyword arguments corresponding to the command line options.
+        **kwargs: Additional keyword arguments corresponding to the command line
+            options.
 
     Returns:
         None
@@ -121,11 +127,11 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
     if extras:
         try:
             kwargs.update(json.loads(extras))
-        except Exception:
-            raise click.BadParameter("extras must be a valid JSON string")
+        except Exception as e:
+            raise click.BadParameter("extras must be a valid JSON string") from e
 
-    # Open the output only when its content is ready: opening empties the file, which can
-    # be the input itself or the cutout of an earlier run.
+    # Open the output only when its content is ready: opening empties the file,
+    # which can be the input itself or the cutout of an earlier run.
     result = remove(input.read(), session=new_session(model, **kwargs), **kwargs)
 
     if output is None:
@@ -135,4 +141,4 @@ def i_command(model: str, extras: str, input: IO, output: IO, **kwargs) -> None:
         else:
             output = click.get_binary_stream("stdout")
 
-    output.write(result)
+    output.write(cast(bytes, result))

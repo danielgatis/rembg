@@ -1,5 +1,5 @@
 import os
-from typing import List
+from typing import Any
 
 import numpy as np
 from PIL import Image
@@ -12,7 +12,7 @@ from .base import BaseSession
 class U2netpSession(BaseSession):
     """This class represents a session for using the U2netp model."""
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predicts the mask for the given image using the U2netp model.
 
@@ -40,7 +40,7 @@ class U2netpSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Downloads the U2netp model.
 
@@ -67,7 +67,7 @@ class U2netpSession(BaseSession):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the name of the U2netp model.
 

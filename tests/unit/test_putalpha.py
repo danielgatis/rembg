@@ -4,11 +4,12 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from helpers import HalfMaskSession
 from rembg.bg import get_concat_v_multi, putalpha_cutout, remove
 
 
 class ThreeMaskSession:
-    """Returns one mask per vertical third, like multi-mask models such as u2net_cloth_seg."""
+    """Returns one mask per vertical third, as u2net_cloth_seg does."""
 
     def predict(self, img, *args, **kwargs):
         width, height = img.size
@@ -51,16 +52,6 @@ def test_putalpha_cutout_does_not_modify_input():
 
     assert img.mode == "RGB"
     assert np.asarray(cutout)[:, :, 3].tolist() == np.asarray(mask).tolist()
-
-
-class HalfMaskSession:
-    """Keeps the left half of the image."""
-
-    def predict(self, img, *args, **kwargs):
-        width, height = img.size
-        mask = np.zeros((height, width), dtype=np.uint8)
-        mask[:, : width // 2] = 255
-        return [Image.fromarray(mask)]
 
 
 @pytest.mark.parametrize("mode", ["L", "P", "1"])

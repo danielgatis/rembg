@@ -2,12 +2,12 @@ import io
 import sys
 import threading
 from enum import Enum
-from typing import Any, List, Optional, Tuple, Union, cast
+from typing import Any, cast
 
 import numpy as np
 
 try:
-    import onnxruntime as ort  # type: ignore[import-untyped]
+    import onnxruntime as ort
 except ImportError:
     print("No onnxruntime backend found.")
     print("Please install rembg with CPU or GPU support:")
@@ -31,7 +31,7 @@ from .image_formats import (
 )
 from .matting import vitmatte_alpha
 from .session_factory import new_session
-from .sessions import sessions, sessions_names, sessions_names_downloadable
+from .sessions import sessions, sessions_names_downloadable
 from .sessions.base import BaseSession
 
 register_heif_support()
@@ -69,7 +69,8 @@ def _estimate_foreground(img: np.ndarray, alpha: np.ndarray) -> np.ndarray:
 
     with _foreground_lock:
         foreground = pymatting.estimate_foreground_ml(img, alpha)
-    return pymatting.stack_images(foreground, alpha)
+    cutout: np.ndarray = pymatting.stack_images(foreground, alpha)
+    return cutout
 
 
 def alpha_matting_cutout(
@@ -212,7 +213,7 @@ def putalpha_cutout(img: PILImage, mask: PILImage) -> PILImage:
     return _keep_input_transparency(cutout, img)
 
 
-def get_concat_v_multi(imgs: List[PILImage]) -> PILImage:
+def get_concat_v_multi(imgs: list[PILImage]) -> PILImage:
     """
     Concatenate multiple images vertically.
 
@@ -252,7 +253,8 @@ def get_concat_v(img1: PILImage, img2: PILImage) -> PILImage:
 def post_process(mask: np.ndarray) -> np.ndarray:
     """
     Post Process the mask for a smooth boundary by applying Morphological Operations
-    Research based on paper: https://www.sciencedirect.com/science/article/pii/S2352914821000757
+    Research based on paper:
+        https://www.sciencedirect.com/science/article/pii/S2352914821000757
     args:
         mask: Binary Numpy Mask
     """
@@ -262,7 +264,7 @@ def post_process(mask: np.ndarray) -> np.ndarray:
     return mask
 
 
-def apply_background_color(img: PILImage, color: Tuple[int, int, int, int]) -> PILImage:
+def apply_background_color(img: PILImage, color: tuple[int, int, int, int]) -> PILImage:
     """
     Apply the specified background color to the image.
 
@@ -289,7 +291,7 @@ def fix_image_orientation(img: PILImage) -> PILImage:
     Returns:
         PILImage: The fixed image.
     """
-    return cast(PILImage, ImageOps.exif_transpose(img))
+    return ImageOps.exif_transpose(img)
 
 
 def download_models(models: tuple[str, ...]) -> None:
@@ -322,68 +324,92 @@ def download_models(models: tuple[str, ...]) -> None:
 
 
 def remove(
-    data: Union[bytes, PILImage, np.ndarray],
+    data: bytes | PILImage | np.ndarray,
     alpha_matting: bool = False,
     alpha_matting_foreground_threshold: int = 240,
     alpha_matting_background_threshold: int = 10,
     alpha_matting_erode_size: int = 10,
-    session: Optional[BaseSession] = None,
+    session: BaseSession | None = None,
     only_mask: bool = False,
     post_process_mask: bool = False,
     decontaminate: bool = False,
     vitmatte: bool = False,
-    vitmatte_model: Optional[str] = None,
-    bgcolor: Optional[Tuple[int, int, int, int]] = None,
+    vitmatte_model: str | None = None,
+    bgcolor: tuple[int, int, int, int] | None = None,
     force_return_bytes: bool = False,
-    *args: Optional[Any],
-    **kwargs: Optional[Any],
-) -> Union[bytes, PILImage, np.ndarray]:
+    *args: Any | None,
+    **kwargs: Any | None,
+) -> bytes | PILImage | np.ndarray:
     """
     Remove the background from an input image.
 
-    This function takes in various parameters and returns a modified version of the input image with the background removed. The function can handle input data in the form of bytes, a PIL image, or a numpy array. The function first checks the type of the input data and converts it to a PIL image if necessary. It then fixes the orientation of the image and proceeds to perform background removal using the 'bria-rmbg' model. The result is a list of binary masks representing the foreground objects in the image. These masks are post-processed and combined to create a final cutout image. If a background color is provided, it is applied to the cutout image. The function returns the resulting cutout image in the format specified by the input 'return_type' parameter or as python bytes if force_return_bytes is true.
+    This function takes in various parameters and returns a modified version of the
+    input image with the background removed. The function can handle input data in the
+    form of bytes, a PIL image, or a numpy array. The function first checks the type of
+    the input data and converts it to a PIL image if necessary. It then fixes the
+    orientation of the image and proceeds to perform background removal using the
+    'bria-rmbg' model. The result is a list of binary masks representing the foreground
+    objects in the image. These masks are post-processed and combined to create a final
+    cutout image. If a background color is provided, it is applied to the cutout image.
+    The function returns the resulting cutout image in the format specified by the input
+    'return_type' parameter or as python bytes if force_return_bytes is true.
 
     Parameters:
         data (Union[bytes, PILImage, np.ndarray]): The input image data.
-        alpha_matting (bool, optional): Flag indicating whether to use alpha matting. Defaults to False.
-        alpha_matting_foreground_threshold (int, optional): Foreground threshold for alpha matting. Defaults to 240.
-        alpha_matting_background_threshold (int, optional): Background threshold for alpha matting. Defaults to 10.
-        alpha_matting_erode_size (int, optional): Erosion size for alpha matting and ViTMatte. Set to 0 to skip erosion. Defaults to 10.
-        session (Optional[BaseSession], optional): A session object for the 'bria-rmbg' model. Defaults to None.
-        only_mask (bool, optional): Flag indicating whether to return only the binary masks. Defaults to False.
-        post_process_mask (bool, optional): Flag indicating whether to post-process the masks. Defaults to False.
-        decontaminate (bool, optional): Flag indicating whether to remove the background color fringing left on soft edges. Ignored when alpha_matting is on. Defaults to False.
-        vitmatte (bool, optional): Flag indicating whether to refine the mask with ViTMatte, which recovers more soft edge detail than alpha matting. Takes precedence over alpha_matting. Defaults to False.
-        vitmatte_model (Optional[str], optional): Which ViTMatte checkpoint to use: small-distinctions-646 (default), small-composition-1k, base-distinctions-646, or base-composition-1k. Defaults to None.
-        bgcolor (Optional[Tuple[int, int, int, int]], optional): Background color for the cutout image. Defaults to None.
-        force_return_bytes (bool, optional): Flag indicating whether to return the cutout image as bytes. Defaults to False.
+        alpha_matting (bool, optional): Flag indicating whether to use alpha matting.
+            Defaults to False.
+        alpha_matting_foreground_threshold (int, optional): Foreground threshold for
+            alpha matting. Defaults to 240.
+        alpha_matting_background_threshold (int, optional): Background threshold for
+            alpha matting. Defaults to 10.
+        alpha_matting_erode_size (int, optional): Erosion size for alpha matting and
+            ViTMatte. Set to 0 to skip erosion. Defaults to 10.
+        session (Optional[BaseSession], optional): A session object for the 'bria-rmbg'
+            model. Defaults to None.
+        only_mask (bool, optional): Flag indicating whether to return only the binary
+            masks. Defaults to False.
+        post_process_mask (bool, optional): Flag indicating whether to post-process the
+            masks. Defaults to False.
+        decontaminate (bool, optional): Flag indicating whether to remove the background
+            color fringing left on soft edges. Ignored when alpha_matting is on.
+            Defaults to False.
+        vitmatte (bool, optional): Flag indicating whether to refine the mask with
+            ViTMatte, which recovers more soft edge detail than alpha matting. Takes
+            precedence over alpha_matting. Defaults to False.
+        vitmatte_model (Optional[str], optional): Which ViTMatte checkpoint to use:
+            small-distinctions-646 (default), small-composition-1k,
+            base-distinctions-646, or base-composition-1k. Defaults to None.
+        bgcolor (Optional[Tuple[int, int, int, int]], optional): Background color for
+            the cutout image. Defaults to None.
+        force_return_bytes (bool, optional): Flag indicating whether to return the
+            cutout image as bytes. Defaults to False.
         *args (Optional[Any]): Additional positional arguments.
         **kwargs (Optional[Any]): Additional keyword arguments.
 
     Returns:
-        Union[bytes, PILImage, np.ndarray]: The cutout image with the background removed.
+        Union[bytes, PILImage, np.ndarray]: The cutout image with the background
+        removed.
     """
     # With force_return_bytes, a 1D array may be an encoded buffer from imencode.
     if isinstance(data, PILImage):
         return_type = ReturnType.PILLOW
-        img = cast(PILImage, data)
+        img = data
     elif isinstance(data, np.ndarray) and not (force_return_bytes and data.ndim == 1):
         return_type = ReturnType.NDARRAY
-        img = cast(PILImage, Image.fromarray(data))
+        img = Image.fromarray(data)
     elif isinstance(data, bytes) or force_return_bytes:
         return_type = ReturnType.BYTES
         raw_bytes = cast(bytes, data)
         try:
-            img = cast(PILImage, Image.open(io.BytesIO(raw_bytes)))
+            img = Image.open(io.BytesIO(raw_bytes))
         except UnidentifiedImageError as exc:
             if not register_heif_support() and is_heif_bytes(raw_bytes):
                 raise UnidentifiedImageError(HEIF_MISSING_MESSAGE) from exc
             raise
     else:
         raise ValueError(
-            "Input type {} is not supported. Try using force_return_bytes=True to force python bytes output".format(
-                type(data)
-            )
+            f"Input type {type(data)} is not supported. Try using "
+            "force_return_bytes=True to force python bytes output"
         )
 
     if force_return_bytes:
@@ -492,10 +518,10 @@ def remove(
     if icc_profile and not only_mask and original.mode in ("RGB", "RGBA", "P"):
         cutout.info["icc_profile"] = icc_profile
 
-    if ReturnType.PILLOW == return_type:
+    if return_type == ReturnType.PILLOW:
         return cutout
 
-    if ReturnType.NDARRAY == return_type:
+    if return_type == ReturnType.NDARRAY:
         return np.asarray(cutout)
 
     bio = io.BytesIO()

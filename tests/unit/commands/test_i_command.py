@@ -7,16 +7,9 @@ import pytest
 from click.testing import CliRunner
 from PIL import Image
 
+from helpers import HalfMaskSession
+
 i_module = importlib.import_module("rembg.commands.i_command")
-
-
-class KeepLeftHalf:
-    """Stands in for a model session: keeps the left half of the image."""
-
-    def predict(self, img, *args, **kwargs):
-        mask = Image.new("L", img.size, 0)
-        mask.paste(255, (0, 0, img.width // 2, img.height))
-        return [mask]
 
 
 @pytest.fixture
@@ -41,7 +34,7 @@ def test_missing_input_in_a_terminal(monkeypatch):
 
 
 def test_output_can_be_the_input_file(photo):
-    result = run(lambda *args, **kwargs: KeepLeftHalf(), photo, photo)
+    result = run(lambda *args, **kwargs: HalfMaskSession(), photo, photo)
     assert result.exit_code == 0, result.exception
     alpha = Image.open(photo).getchannel("A")
     assert (alpha.getpixel((0, 0)), alpha.getpixel((7, 0))) == (255, 0)
@@ -63,7 +56,24 @@ def test_omitted_output_with_redirected_stdin(photo, monkeypatch):
     stdout = io.TextIOWrapper(io.BytesIO())
     stdout.isatty = lambda: True
     monkeypatch.setattr(sys, "stdout", stdout)
-    with mock.patch.object(i_module, "new_session", return_value=KeepLeftHalf()):
+    with mock.patch.object(i_module, "new_session", return_value=HalfMaskSession()):
         i_module.i_command.main([str(photo)], standalone_mode=False)
     assert stdout.buffer.getvalue() == b""
     assert Image.open(photo.with_suffix(".out.png")).mode == "RGBA"
+
+
+@pytest.mark.parametrize("extras", ["{not json", "nope", "5", "[1]"])
+def test_i_command_rejects_invalid_extras(monkeypatch, tmp_path, extras):
+    def fail(*args, **kwargs):
+        raise AssertionError("must be rejected before the model is loaded")
+
+    monkeypatch.setattr(i_module, "new_session", fail)
+    monkeypatch.setattr(i_module, "remove", fail)
+    src, dst = tmp_path / "in.png", tmp_path / "out.png"
+    src.write_bytes(b"not an image")
+
+    result = CliRunner().invoke(i_module.i_command, ["-x", extras, str(src), str(dst)])
+
+    assert result.exit_code == 2
+    assert "extras must be a valid JSON string" in result.output
+    assert not dst.exists()

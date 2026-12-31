@@ -11,12 +11,16 @@ import ssl
 import sys
 import tempfile
 import urllib.request
-from typing import Optional
+from typing import IO, Any, Protocol
 
 from tqdm import tqdm
 
 _CHUNK_SIZE = 1024 * 1024
 _TIMEOUT = 30
+
+
+class _Hasher(Protocol):
+    def update(self, data: bytes, /) -> object: ...
 
 
 def _parse_hash(known_hash: str) -> tuple[str, str]:
@@ -60,11 +64,48 @@ def _ssl_context() -> ssl.SSLContext:
     return ssl.create_default_context(cafile=cafile)
 
 
-def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
-    request = urllib.request.Request(url, headers={"User-Agent": "rembg"})
+def _open(
+    request: urllib.request.Request, timeout: float, context: ssl.SSLContext | None
+) -> Any:
+    opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=context))
+    return opener.open(request, timeout=timeout)
 
-    with urllib.request.urlopen(  # nosec B310
-        request, timeout=_TIMEOUT, context=_ssl_context()
+
+def open_url(
+    url: str,
+    *,
+    headers: dict[str, str],
+    timeout: float,
+    data: bytes | None = None,
+    context: ssl.SSLContext | None = None,
+) -> Any:
+    """Open an HTTP(S) `url`, sending `data` as a POST body when given.
+
+    urllib would also open file:// and other local schemes, so refuse them.
+    """
+    scheme, _, address = url.partition("://")
+    if scheme == "https":
+        request = urllib.request.Request(f"https://{address}", data, headers)
+    elif scheme == "http":
+        request = urllib.request.Request(f"http://{address}", data, headers)
+    else:
+        raise ValueError(f"Only http and https URLs can be opened: {url}")
+
+    return _open(request, timeout, context)
+
+
+def _fetch(
+    url: str,
+    out: IO[bytes],
+    hasher: _Hasher | None,
+    desc: str,
+    progressbar: bool,
+) -> None:
+    with open_url(
+        url,
+        headers={"User-Agent": "rembg"},
+        timeout=_TIMEOUT,
+        context=_ssl_context(),
     ) as response:
         length = response.headers.get("Content-Length")
         total = int(length) if length and length.isdigit() else None
@@ -94,7 +135,7 @@ def _fetch(url: str, out, hasher, desc: str, progressbar: bool) -> None:
 
 def retrieve(
     url: str,
-    known_hash: Optional[str],
+    known_hash: str | None,
     fname: str,
     path: str,
     progressbar: bool = True,
@@ -111,9 +152,8 @@ def retrieve(
 
     alg, digest = _parse_hash(known_hash) if known_hash else (None, None)
 
-    if os.path.exists(target):
-        if alg is None or _file_hash(target, alg) == digest:
-            return target
+    if os.path.exists(target) and (alg is None or _file_hash(target, alg) == digest):
+        return target
 
     if progressbar:
         print(f"Downloading data from '{url}' to file '{target}'.", file=sys.stderr)

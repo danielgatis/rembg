@@ -1,16 +1,18 @@
 import os
+from typing import Any
 
 from .. import download
-from . import BiRefNetSessionGeneral
+from .birefnet_general import BiRefNetSessionGeneral
 
 
 class BiRefNetSessionDynamic(BiRefNetSessionGeneral):
     """
-    This class represents a BiRefNet-Dynamic session, which is a subclass of BiRefNetSessionGeneral.
+    This class represents a BiRefNet-Dynamic session, which is a subclass of
+    BiRefNetSessionGeneral.
     """
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Downloads the BiRefNet-Dynamic model file from a specific URL and saves it.
 
@@ -41,7 +43,7 @@ class BiRefNetSessionDynamic(BiRefNetSessionGeneral):
         return os.path.join(cls.model_dir(*args, **kwargs), fname)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Returns the name of the BiRefNet-Dynamic session.
 

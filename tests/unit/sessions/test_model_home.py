@@ -15,25 +15,25 @@ def clean_env(monkeypatch):
 
 
 def test_defaults_to_dot_rembg(clean_env):
-    assert U2netSession.rembg_home() == os.path.expanduser("~/.rembg")
+    assert U2netSession.rembg_home() == os.path.join(os.path.expanduser("~"), ".rembg")
 
 
 def test_rembg_home_env_wins_over_default(clean_env):
-    clean_env.setenv("REMBG_HOME", "/tmp/somewhere")
-    assert U2netSession.rembg_home() == "/tmp/somewhere"
+    clean_env.setenv("REMBG_HOME", "/data/somewhere")
+    assert U2netSession.rembg_home() == "/data/somewhere"
 
 
 def test_xdg_data_home_has_no_leading_dot(clean_env):
     """XDG_DATA_HOME is already a data directory, so the child is not hidden."""
-    clean_env.setenv("XDG_DATA_HOME", "/tmp/xdg")
-    assert U2netSession.rembg_home() == "/tmp/xdg/rembg"
+    clean_env.setenv("XDG_DATA_HOME", "/data/xdg")
+    assert U2netSession.rembg_home() == os.path.join("/data/xdg", "rembg")
 
 
 def test_legacy_env_still_takes_precedence(clean_env):
     """Anyone already pointing U2NET_HOME somewhere keeps that directory."""
-    clean_env.setenv("U2NET_HOME", "/tmp/legacy")
-    clean_env.setenv("REMBG_HOME", "/tmp/new")
-    assert U2netSession.rembg_home() == "/tmp/legacy"
+    clean_env.setenv("U2NET_HOME", "/data/legacy")
+    clean_env.setenv("REMBG_HOME", "/data/new")
+    assert U2netSession.rembg_home() == "/data/legacy"
 
 
 def test_u2net_home_is_an_alias_for_rembg_home(clean_env):
@@ -41,8 +41,8 @@ def test_u2net_home_is_an_alias_for_rembg_home(clean_env):
 
 
 def test_model_dir_is_per_model(clean_env):
-    clean_env.setenv("REMBG_HOME", "/tmp/home")
-    assert U2netSession.model_dir() == "/tmp/home/models/u2net"
+    clean_env.setenv("REMBG_HOME", "/data/home")
+    assert U2netSession.model_dir() == os.path.join("/data/home", "models", "u2net")
 
 
 def test_resolve_existing_prefers_new_layout(clean_env, tmp_path):

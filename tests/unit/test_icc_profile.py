@@ -3,20 +3,16 @@ import io
 import pytest
 from PIL import Image, ImageCms
 
+from helpers import FullMaskSession
 from rembg.bg import remove
 
 PROFILE = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
 
 
-class FakeSession:
-    def predict(self, img, *args, **kwargs):
-        return [Image.new("L", img.size, 255)]
-
-
 def remove_from_jpeg(mode="RGB", **kwargs):
     buf = io.BytesIO()
     Image.new(mode, (32, 32)).save(buf, "JPEG", icc_profile=PROFILE)
-    out = remove(buf.getvalue(), session=FakeSession(), **kwargs)
+    out = remove(buf.getvalue(), session=FullMaskSession(), **kwargs)
     return Image.open(io.BytesIO(out)).info.get("icc_profile")
 
 
@@ -44,4 +40,4 @@ def test_pillow_output_keeps_the_color_profile():
     img = Image.new("RGB", (8, 8))
     img.info["icc_profile"] = PROFILE
 
-    assert remove(img, session=FakeSession()).info["icc_profile"] == PROFILE
+    assert remove(img, session=FullMaskSession()).info["icc_profile"] == PROFILE

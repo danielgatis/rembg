@@ -1,4 +1,4 @@
-from typing import List
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -11,7 +11,9 @@ from .base import BaseSession
 class DisCustomSession(BaseSession):
     """This is a class representing a custom session for the Dis model."""
 
-    def __init__(self, model_name: str, sess_opts: ort.SessionOptions, *args, **kwargs):
+    def __init__(
+        self, model_name: str, sess_opts: ort.SessionOptions, *args: Any, **kwargs: Any
+    ) -> None:
         """
         Initialize a new DisCustomSession object.
 
@@ -27,17 +29,20 @@ class DisCustomSession(BaseSession):
 
         super().__init__(model_name, sess_opts, *args, **kwargs)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predicts the mask image for the input image.
 
-        This method takes a PILImage object as input and returns a list of PILImage objects as output. It performs several image processing operations to generate the mask image.
+        This method takes a PILImage object as input and returns a list of PILImage
+        objects as output. It performs several image processing operations to generate
+        the mask image.
 
         Parameters:
             img (PILImage): The input image.
 
         Returns:
-            List[PILImage]: A list of PILImage objects representing the generated mask image.
+            List[PILImage]: A list of PILImage objects representing the generated mask
+                image.
         """
         ort_outs = self.inner_session.run(
             None,
@@ -55,7 +60,7 @@ class DisCustomSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Download the model files.
 
@@ -69,7 +74,7 @@ class DisCustomSession(BaseSession):
         return cls.validate_model_path(*args, **kwargs)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Get the name of the model.
 

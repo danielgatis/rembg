@@ -16,7 +16,7 @@ def sha256(data):
 
 
 def md5(data):
-    return hashlib.md5(data).hexdigest()  # nosec B324
+    return hashlib.md5(data, usedforsecurity=False).hexdigest()
 
 
 @pytest.fixture
@@ -234,3 +234,9 @@ def test_ssl_leaves_ssl_cert_file_to_python(cafile_used, monkeypatch):
 
     # None lets ssl read SSL_CERT_FILE itself.
     assert cafile_used["cafile"] is None
+
+
+@pytest.mark.parametrize("url", ["file:///etc/passwd", "ftp://host/x", "x.onnx"])
+def test_only_http_urls_are_opened(url):
+    with pytest.raises(ValueError, match="Only http and https"):
+        download.open_url(url, headers={}, timeout=1)

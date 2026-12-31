@@ -645,10 +645,20 @@ Then prefix commands with `uv run --no-sync`:
 
 ```bash
 uv run --no-sync rembg --help
-uv run --no-sync pytest
+uv run --no-sync pytest tests/unit
 ```
 
-`--no-sync` keeps the extras installed. The full test suite downloads several GB of models.
+`--no-sync` keeps the extras installed. The tests in `tests/unit` use no models. Those in `tests/integration` run every model and download several GB; add `--update-results` to overwrite their expected images.
+
+Check the code before opening a pull request:
+
+```bash
+uv run --no-sync ruff check --fix
+uv run --no-sync ruff format
+uv run --no-sync mypy
+```
+
+To run ruff on every commit, install [pre-commit](https://pre-commit.com) and run `pre-commit install`.
 
 After changing dependencies in `pyproject.toml`, run `uv lock` and commit `uv.lock`.
 

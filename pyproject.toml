@@ -71,26 +71,13 @@ cli = [
 ]
 # HEIC/HEIF/AVIF support
 heif = ["pillow-heif>=0.18.0"]
-# For pip install .[dev]; keep in step with the dev group below.
-dev = [
-    "bandit>=1.9.4,<2.0.0",
-    "black>=26.12.0,<27.0.0",
-    "flake8>=7.5.0,<8.0.0",
-    "imagehash>=5.0.3,<6.0.0",
-    "isort>=9.0.2,<10.0.0",
-    "mypy>=2.4.1,<3.0.0",
-    "pytest>=9.2.0,<10.0.0",
-]
 
 [dependency-groups]
 dev = [
-    "bandit>=1.9.4,<2.0.0",
-    "black>=26.12.0,<27.0.0",
-    "flake8>=7.5.0,<8.0.0",
-    "imagehash>=5.0.3,<6.0.0",
-    "isort>=9.0.2,<10.0.0",
     "mypy>=2.4.1,<3.0.0",
     "pytest>=9.2.0,<10.0.0",
+    "pytest-cov>=7.0.0,<8.0.0",
+    "ruff>=0.17.8,<0.18.0",
 ]
 
 [build-system]
@@ -110,3 +97,40 @@ packages = ["rembg"]
 
 [tool.hatch.build.targets.sdist]
 only-include = ["rembg"]
+
+[tool.ruff]
+target-version = "py312"
+extend-exclude = ["*.ipynb", "*.md"]
+src = [".", "tests"]
+
+[tool.ruff.lint]
+select = [
+    "E",   # pycodestyle
+    "W",
+    "F",   # pyflakes
+    "I",   # isort
+    "UP",  # pyupgrade
+    "B",   # flake8-bugbear
+    "S",   # flake8-bandit
+    "C4",  # flake8-comprehensions
+    "SIM", # flake8-simplify
+    "RUF", # ruff's own rules
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"] # pytest is built on assert.
+
+[tool.mypy]
+files = ["rembg"]
+ignore_missing_imports = true
+strict = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"] # For helpers.py.
+addopts = ["--strict-markers", "--strict-config"]
+xfail_strict = true
+filterwarnings = ["ignore::DeprecationWarning"]
+markers = [
+    "integration: runs real models and downloads several GB (deselect with -m 'not integration')",
+]

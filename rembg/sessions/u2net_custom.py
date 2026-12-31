@@ -1,4 +1,4 @@
-from typing import List
+from typing import Any
 
 import numpy as np
 import onnxruntime as ort
@@ -11,7 +11,9 @@ from .base import BaseSession
 class U2netCustomSession(BaseSession):
     """This is a class representing a custom session for the U2net model."""
 
-    def __init__(self, model_name: str, sess_opts: ort.SessionOptions, *args, **kwargs):
+    def __init__(
+        self, model_name: str, sess_opts: ort.SessionOptions, *args: Any, **kwargs: Any
+    ) -> None:
         """
         Initialize a new U2netCustomSession object.
 
@@ -30,7 +32,7 @@ class U2netCustomSession(BaseSession):
 
         super().__init__(model_name, sess_opts, *args, **kwargs)
 
-    def predict(self, img: PILImage, *args, **kwargs) -> List[PILImage]:
+    def predict(self, img: PILImage, *args: Any, **kwargs: Any) -> list[PILImage]:
         """
         Predict the segmentation mask for the input image.
 
@@ -40,7 +42,8 @@ class U2netCustomSession(BaseSession):
             **kwargs: Additional keyword arguments.
 
         Returns:
-            List[PILImage]: A list of PILImage objects representing the segmentation mask.
+            List[PILImage]: A list of PILImage objects representing the segmentation
+                mask.
         """
         ort_outs = self.inner_session.run(
             None,
@@ -60,7 +63,7 @@ class U2netCustomSession(BaseSession):
         return [mask]
 
     @classmethod
-    def download_models(cls, *args, **kwargs):
+    def download_models(cls, *args: Any, **kwargs: Any) -> str:
         """
         Download the model files.
 
@@ -74,7 +77,7 @@ class U2netCustomSession(BaseSession):
         return cls.validate_model_path(*args, **kwargs)
 
     @classmethod
-    def name(cls, *args, **kwargs):
+    def name(cls, *args: Any, **kwargs: Any) -> str:
         """
         Get the name of the model.
 
