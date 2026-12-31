@@ -4,7 +4,9 @@ import pathlib
 import sys
 import threading
 import time
+from types import SimpleNamespace
 
+import click
 import pytest
 from click.testing import CliRunner
 from PIL import Image
@@ -21,7 +23,6 @@ from rembg.commands.p_command import _print, p_command
 # rembg.commands re-exports the command under the module's own name, so fetch
 # the module itself to patch the names it looks up.
 p_module = importlib.import_module("rembg.commands.p_command")
-i_module = importlib.import_module("rembg.commands.i_command")
 
 
 def jpeg(color):
@@ -470,18 +471,79 @@ def test_valid_extras_reach_the_session(tmp_path, monkeypatch):
     assert seen["model_path"] == "/models/model.onnx"
 
 
-@pytest.mark.parametrize("extras", ["{not json", "nope", "5", "[1]"])
-def test_i_command_rejects_invalid_extras(monkeypatch, tmp_path, extras):
-    def fail(*args, **kwargs):
-        raise AssertionError("must be rejected before the model is loaded")
+@pytest.fixture
+def billed(monkeypatch, processed):
+    """Run as a model that bills per image, without contacting it."""
+    monkeypatch.setattr(p_module.sessions["u2netp"], "has_usage_cost", lambda: True)
+    return processed
 
-    monkeypatch.setattr(i_module, "new_session", fail)
-    monkeypatch.setattr(i_module, "remove", fail)
-    src, dst = tmp_path / "in.png", tmp_path / "out.png"
-    src.write_bytes(b"not an image")
 
-    result = CliRunner().invoke(i_module.i_command, ["-x", extras, str(src), str(dst)])
+def test_billed_model_refuses_to_run_unattended(tmp_path, billed):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(jpeg("red"))
 
-    assert result.exit_code == 2
-    assert "extras must be a valid JSON string" in result.output
-    assert not dst.exists()
+    result = run(src, dst)
+
+    assert result.exit_code == 1
+    assert "--accept-usage-cost" in result.output
+    assert billed == []
+
+
+def test_accepted_cost_runs_and_still_warns(tmp_path, billed):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(jpeg("red"))
+
+    result = run("--accept-usage-cost", src, dst)
+
+    assert result.exit_code == 0
+    assert "will send 1 image to a remote service" in result.output
+    assert len(billed) == 1
+
+
+def test_billed_model_needs_no_confirmation_when_nothing_is_sent(tmp_path, billed):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "notes.txt").write_text("not an image")
+
+    result = run(src, dst)
+
+    assert result.exit_code == 0
+    assert "bills per image" not in result.output
+
+
+def test_billable_count_skips_what_is_never_sent(tmp_path):
+    src, dst = tmp_path / "in", tmp_path / "out"
+    (src / "folder").mkdir(parents=True)
+    dst.mkdir()
+    (src / "notes.txt").write_text("not an image")
+    for name in ("done.jpg", "new.jpg", "folder/nested.jpg"):
+        (src / name).write_bytes(jpeg("red"))
+    (dst / "done.png").write_bytes(b"cutout")
+
+    assert p_module._billable_count(list(src.glob("**/*")), dst) == 2
+
+
+@pytest.mark.parametrize("answer", [True, False])
+def test_interactive_run_asks_before_spending(monkeypatch, tmp_path, answer):
+    photo = tmp_path / "a.jpg"
+    photo.write_bytes(jpeg("red"))
+    terminal = SimpleNamespace(isatty=lambda: True)
+    monkeypatch.setattr(p_module, "sys", SimpleNamespace(stdin=terminal))
+    monkeypatch.setattr(p_module.click, "confirm", lambda *args, **kwargs: answer)
+
+    def confirm():
+        p_module._confirm_usage_cost("m", [photo], tmp_path / "out", False, False)
+
+    if answer:
+        confirm()
+    else:
+        with pytest.raises(click.Abort):
+            confirm()
+
+
+def test_watching_with_a_billed_model_warns_that_it_has_no_end(tmp_path, capsys):
+    p_module._confirm_usage_cost("m", [], tmp_path, True, True)
+
+    assert "--watch has no fixed end" in capsys.readouterr().err

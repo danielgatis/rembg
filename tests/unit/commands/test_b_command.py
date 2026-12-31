@@ -6,19 +6,11 @@ import pytest
 from click.testing import CliRunner
 from PIL import Image
 
+from helpers import HalfMaskSession
+
 # rembg.commands re-exports the command under the module's own name, so fetch
 # the module itself to patch the names it looks up.
 b_module = importlib.import_module("rembg.commands.b_command")
-
-
-class HalfMaskSession:
-    """Keeps the left half of the image."""
-
-    def predict(self, img, *args, **kwargs):
-        width, height = img.size
-        mask = np.zeros((height, width), dtype=np.uint8)
-        mask[:, : width // 2] = 255
-        return [Image.fromarray(mask)]
 
 
 def read_pngs(data):

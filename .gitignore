@@ -18,6 +18,9 @@ __pycache__/
 .tox
 .cache
 .mypy_cache
+.ruff_cache
+.coverage
+tests/integration/failures/
 
 # Claude Code
 .claude/

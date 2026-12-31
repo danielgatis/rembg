@@ -2,14 +2,8 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from helpers import HalfMaskSession
 from rembg import remove
-
-
-class HalfMaskSession:
-    def predict(self, img, *args, **kwargs):
-        mask = Image.new("L", img.size)
-        mask.paste(255, (0, 0, img.width // 2, img.height))
-        return [mask]
 
 
 @pytest.mark.parametrize("mode", ["L", "P", "La"])

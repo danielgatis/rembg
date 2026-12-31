@@ -101,6 +101,7 @@ only-include = ["rembg"]
 [tool.ruff]
 target-version = "py312"
 extend-exclude = ["*.ipynb", "*.md"]
+src = [".", "tests"]
 
 [tool.ruff.lint]
 select = [
@@ -127,6 +128,7 @@ warn_redundant_casts = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["tests"] # For helpers.py.
 addopts = ["--strict-markers", "--strict-config"]
 xfail_strict = true
 filterwarnings = ["ignore::DeprecationWarning"]

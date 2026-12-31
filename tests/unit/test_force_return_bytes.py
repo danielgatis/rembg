@@ -8,7 +8,7 @@ from PIL import Image
 from rembg import remove
 
 
-class HalfMaskSession:
+class RightHalfMaskSession:
     def predict(self, img, *args, **kwargs):
         mask = Image.new("L", img.size)
         mask.paste(255, (img.width // 2, 0, img.width, img.height))
@@ -19,7 +19,7 @@ class HalfMaskSession:
 def test_force_return_bytes_changes_output_without_changing_input(as_array):
     image = Image.new("RGB", (4, 3), (40, 130, 220))
     data = np.asarray(image) if as_array else image
-    session = HalfMaskSession()
+    session = RightHalfMaskSession()
     default_result = remove(data, session=session)
 
     assert isinstance(default_result, type(data))
@@ -70,6 +70,6 @@ def test_force_return_bytes_accepts_encoded_buffers(to_buffer):
         image.save(buffer, format="PNG")
         png = buffer.getvalue()
 
-    session = HalfMaskSession()
+    session = RightHalfMaskSession()
     result = remove(to_buffer(png), session=session, force_return_bytes=True)
     assert result == remove(png, session=session)
