@@ -571,18 +571,43 @@ def test_heic_without_pillow_heif_warns_to_stderr_and_skips(
     assert "warning: skipping" not in result.stdout
 
 
-def test_billed_model_warns_once_for_skipped_heic(tmp_path, monkeypatch, billed):
+@pytest.mark.parametrize("watch", [False, True])
+def test_billed_model_warns_once_for_skipped_heic(
+    tmp_path, monkeypatch, billed, watch_events, watch
+):
     monkeypatch.setattr(p_module, "register_heif_support", lambda: False)
     src, dst = tmp_path / "in", tmp_path / "out"
     src.mkdir()
     (src / "photo.heic").write_bytes(HEIC_HEADER)
     (src / "ok.jpg").write_bytes(jpeg("red"))
+    if watch:
+        fake_remove = p_module.remove
+        late = jpeg("blue")
 
-    result = run("--accept-usage-cost", src, dst)
+        def remove_while_copying(data, *args, **kwargs):
+            # The watch has not started yet, so no event reports these files.
+            # Use distinct stems so late.png cannot suppress the HEIC warning.
+            (src / "late.jpg").write_bytes(late)
+            (src / "late_photo.heic").write_bytes(HEIC_HEADER)
+            return fake_remove(data, *args, **kwargs)
+
+        monkeypatch.setattr(p_module, "remove", remove_while_copying)
+
+    args = (
+        ("-w", "--accept-usage-cost", src, dst)
+        if watch
+        else ("--accept-usage-cost", src, dst)
+    )
+    result = run(*args)
 
     assert result.exit_code == 0
-    assert len(billed) == 1
     assert result.stderr.count("warning: skipping 'photo.heic'") == 1
+    if watch:
+        assert (dst / "late.png").is_file()
+        assert len(billed) == 2
+        assert result.stderr.count("warning: skipping 'late_photo.heic'") == 1
+    else:
+        assert len(billed) == 1
 
 
 def test_heic_warning_with_unprintable_name_does_not_stop_the_batch(

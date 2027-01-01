@@ -345,6 +345,7 @@ def p_command(
             _print(f"failed: {each_input.absolute()}: {e!r}")
 
     inputs = list(input.glob("**/*"))
+    initial_inputs = set(inputs)
 
     if sessions[model].has_usage_cost():
         _confirm_usage_cost(model, inputs, output, watch, accept_usage_cost)
@@ -408,7 +409,11 @@ def p_command(
             # observer, so no event reports them.
             for each_input in list(input.glob("**/*")):
                 each_output = (output / each_input.name).with_suffix(".png")
-                if not each_input.is_dir() and not each_output.exists():
+                if (
+                    not each_input.is_dir()
+                    and each_input not in initial_inputs
+                    and not each_output.exists()
+                ):
                     with process_lock:
                         process(each_input)
 
