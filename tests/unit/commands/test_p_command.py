@@ -547,3 +547,101 @@ def test_watching_with_a_billed_model_warns_that_it_has_no_end(tmp_path, capsys)
     p_module._confirm_usage_cost("m", [], tmp_path, True, True)
 
     assert "--watch has no fixed end" in capsys.readouterr().err
+
+
+HEIC_HEADER = b"\0\0\0\x18ftypheic" + b"\0" * 12
+
+
+def test_heic_without_pillow_heif_warns_to_stderr_and_skips(
+    tmp_path, monkeypatch, processed
+):
+    monkeypatch.setattr(p_module, "register_heif_support", lambda: False)
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "photo.heic").write_bytes(HEIC_HEADER)
+    (src / "ok.jpg").write_bytes(jpeg("red"))
+
+    result = run(src, dst)
+
+    assert result.exit_code == 0
+    assert processed == [jpeg("red")]
+    assert [path.name for path in dst.iterdir()] == ["ok.png"]
+    assert "warning: skipping 'photo.heic'" in result.stderr
+    assert 'pip install "rembg[heif]"' in result.stderr
+    assert "warning: skipping" not in result.stdout
+
+
+@pytest.mark.parametrize("watch", [False, True])
+def test_billed_model_warns_once_for_skipped_heic(
+    tmp_path, monkeypatch, billed, watch_events, watch
+):
+    monkeypatch.setattr(p_module, "register_heif_support", lambda: False)
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "photo.heic").write_bytes(HEIC_HEADER)
+    (src / "ok.jpg").write_bytes(jpeg("red"))
+    if watch:
+        fake_remove = p_module.remove
+        late = jpeg("blue")
+
+        def remove_while_copying(data, *args, **kwargs):
+            # The watch has not started yet, so no event reports these files.
+            # Use distinct stems so late.png cannot suppress the HEIC warning.
+            (src / "late.jpg").write_bytes(late)
+            (src / "late_photo.heic").write_bytes(HEIC_HEADER)
+            return fake_remove(data, *args, **kwargs)
+
+        monkeypatch.setattr(p_module, "remove", remove_while_copying)
+
+    args = (
+        ("-w", "--accept-usage-cost", src, dst)
+        if watch
+        else ("--accept-usage-cost", src, dst)
+    )
+    result = run(*args)
+
+    assert result.exit_code == 0
+    assert result.stderr.count("warning: skipping 'photo.heic'") == 1
+    if watch:
+        assert (dst / "late.png").is_file()
+        assert len(billed) == 2
+        assert result.stderr.count("warning: skipping 'late_photo.heic'") == 1
+    else:
+        assert len(billed) == 1
+
+
+def test_heic_warning_with_unprintable_name_does_not_stop_the_batch(
+    tmp_path, monkeypatch, processed
+):
+    """Output redirected on Windows is often cp1252, which has no Cyrillic."""
+    monkeypatch.setattr(p_module, "register_heif_support", lambda: False)
+    src, dst = tmp_path / "in", tmp_path / "out"
+    src.mkdir()
+    (src / "a.jpg").write_bytes(jpeg("red"))
+    (src / "фото.heic").write_bytes(HEIC_HEADER)
+    (src / "z.jpg").write_bytes(jpeg("blue"))
+
+    result = CliRunner(charset="cp1252").invoke(
+        p_command, ["-m", "u2netp", str(src), str(dst)]
+    )
+
+    assert result.exit_code == 0
+    assert "warning: skipping" in result.stderr
+    assert 'pip install "rembg[heif]"' in result.stderr
+    assert sorted(path.name for path in dst.iterdir()) == ["a.png", "z.png"]
+
+
+def test_print_escapes_undecodable_names_on_strict_utf8_stderr(monkeypatch):
+    """Names with bytes that are not valid UTF-8 stay distinct on stderr."""
+    buffer = io.BytesIO()
+    stream = io.TextIOWrapper(buffer, encoding="utf-8", errors="strict")
+    monkeypatch.setattr(sys, "stderr", stream)
+
+    _print("warning: skipping 'x\udcfe.heic' — missing", err=True)
+    _print("warning: skipping 'x\udcff.heic' — missing", err=True)
+    stream.flush()
+
+    assert buffer.getvalue().decode("utf-8").splitlines() == [
+        "warning: skipping 'x\\udcfe.heic' — missing",
+        "warning: skipping 'x\\udcff.heic' — missing",
+    ]
