@@ -2,11 +2,13 @@ import numpy as np
 import pytest
 from PIL import Image
 
+from rembg import matting
 from rembg.matting import (
     DEFAULT_VARIANT,
     VARIANTS,
     _resolve_variant,
     trimap_from_mask,
+    vitmatte_alpha,
 )
 
 
@@ -83,3 +85,21 @@ def test_zero_erosion_only_marks_values_between_the_thresholds_unknown():
     trimap = trimap_from_mask(mask, erode_size=0)
 
     assert np.asarray(trimap).tolist() == [[0, 0, 128, 128, 128, 255, 255]]
+
+
+def test_vitmatte_alpha_keeps_definite_foreground_opaque(monkeypatch):
+    class AlmostOpaqueModel:
+        def run(self, output_names, inputs):
+            trimap = inputs["pixel_values"][:, 3:]
+            # The levels that the real model returns for a known region.
+            return [np.where(trimap == 1, 0.99999, 0.00001).astype(np.float32)]
+
+    monkeypatch.setattr(matting, "_get_session", lambda variant: AlmostOpaqueModel())
+    mask = Image.fromarray(np.array([[0, 255]], dtype=np.uint8)).resize(
+        (64, 64), Image.Resampling.NEAREST
+    )
+
+    alpha = vitmatte_alpha(Image.new("RGB", mask.size), mask, erode_size=0)
+
+    assert alpha.getpixel((0, 32)) == 0
+    assert alpha.getpixel((63, 32)) == 255

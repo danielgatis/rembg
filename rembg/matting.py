@@ -205,6 +205,8 @@ def vitmatte_alpha(
     alphas = session.run(None, {"pixel_values": pixel_values})[0]
     alpha = np.clip(alphas[0, 0], 0.0, 1.0)
 
-    return Image.fromarray((alpha * 255).astype(np.uint8)).resize(
+    # The model returns about 0.99999 for definite foreground. Without rounding,
+    # that becomes 254 and no pixel of the cutout is fully opaque.
+    return Image.fromarray(np.round(alpha * 255).astype(np.uint8)).resize(
         img.size, Image.Resampling.BILINEAR
     )
