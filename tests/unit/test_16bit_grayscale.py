@@ -53,9 +53,7 @@ def test_16bit_png_keeps_its_tones(options):
     with Image.open(io.BytesIO(out)) as cutout:
         rgba = np.asarray(cutout.convert("RGBA"))
 
-    # Foreground estimation in decontaminate may move a value by one step.
-    atol = 1 if options.get("decontaminate") else 0
-    np.testing.assert_allclose(rgba[0, :, 0], HIGH_BYTES, atol=atol)
+    assert rgba[0, :, 0].tolist() == HIGH_BYTES
 
     assert session.seen.mode == "L"
     assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES
@@ -98,8 +96,7 @@ def test_16bit_pgm_keeps_its_tones(options):
     with Image.open(io.BytesIO(out)) as cutout:
         rgba = np.asarray(cutout.convert("RGBA"))
 
-    atol = 1 if options.get("decontaminate") else 0
-    np.testing.assert_allclose(rgba[0, :, 0], HIGH_BYTES, atol=atol)
+    assert rgba[0, :, 0].tolist() == HIGH_BYTES
 
     assert session.seen.mode == "L"
     assert np.asarray(session.seen)[0].tolist() == HIGH_BYTES

@@ -1,7 +1,8 @@
 import numpy as np
+import pytest
 from PIL import Image
 
-from rembg.bg import decontaminate_cutout, naive_cutout
+from rembg.bg import alpha_matting_cutout, decontaminate_cutout, naive_cutout
 
 # The foreground color the decontamination has to recover, and the background
 # it was composited over. Building the fixture instead of shipping a photo keeps
@@ -94,6 +95,21 @@ def test_decontaminate_leaves_opaque_pixels_alone():
     opaque = np.asarray(mask) == 255
 
     assert np.abs(arr[opaque][:, :3] - FG_COLOR).max() <= 2
+
+
+@pytest.mark.parametrize("alpha_matting", [False, True])
+def test_opaque_pixels_keep_their_exact_color(alpha_matting):
+    # One column per 8-bit level, so that every value is checked.
+    levels = np.tile(np.arange(256, dtype=np.uint8), (16, 1))
+    img = Image.fromarray(np.dstack([levels, levels, levels]))
+    mask = Image.new("L", img.size, 255)
+
+    if alpha_matting:
+        cutout = alpha_matting_cutout(img, mask, 240, 10, 0)
+    else:
+        cutout = decontaminate_cutout(img, mask)
+
+    assert np.array_equal(np.asarray(cutout.convert("RGB")), np.asarray(img))
 
 
 def test_decontaminate_keeps_input_transparency():

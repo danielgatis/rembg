@@ -64,13 +64,16 @@ def _keep_input_transparency(cutout: PILImage, img: PILImage) -> PILImage:
 
 
 def _estimate_foreground(img: np.ndarray, alpha: np.ndarray) -> np.ndarray:
-    """Return the RGBA array of `img` with the background color unmixed."""
+    """Return the 8-bit RGBA array of `img` with the background color unmixed."""
     import pymatting  # Slow to import, see alpha_matting_cutout.
 
     with _foreground_lock:
         foreground = pymatting.estimate_foreground_ml(img, alpha)
-    cutout: np.ndarray = pymatting.stack_images(foreground, alpha)
-    return cutout
+    cutout = pymatting.stack_images(foreground, alpha)
+    # Round: the estimate is float32, so a color that has not changed can come
+    # back just below its value, and astype() alone would make it one darker.
+    pixels: np.ndarray = np.clip(np.rint(cutout * 255), 0, 255).astype(np.uint8)
+    return pixels
 
 
 def alpha_matting_cutout(
@@ -134,8 +137,6 @@ def alpha_matting_cutout(
         alpha = pymatting.estimate_alpha_cf(img_normalized, trimap_normalized)
     cutout = _estimate_foreground(img_normalized, alpha)
 
-    cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
-
     return _keep_input_transparency(Image.fromarray(cutout), img)
 
 
@@ -184,8 +185,6 @@ def decontaminate_cutout(img: PILImage, mask: PILImage) -> PILImage:
     alpha = np.asarray(mask.convert("L")) / 255.0
 
     cutout = _estimate_foreground(img_normalized, alpha)
-
-    cutout = np.clip(cutout * 255, 0, 255).astype(np.uint8)
 
     return _keep_input_transparency(Image.fromarray(cutout), img)
 
